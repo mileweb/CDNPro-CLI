@@ -1,11 +1,11 @@
-import Conf from 'conf';
 import * as fs from 'fs';
 import * as readline from 'readline';
 import { ServerInfo } from '../client/ApiCore';
 import { CliError } from './errors';
+import { JsonStore } from './json-store';
 import { isKeychainAvailable, warnKeychainUnavailable, getSecret, setSecret, deleteSecret } from './keychain';
 
-/** Shape stored in the conf JSON file — never contains the secret key. */
+/** Shape stored in config.json — never contains the secret key. */
 export interface StoredProfile {
   host: string;
   user: string;
@@ -37,15 +37,10 @@ export interface GlobalOptions {
   onBehalfOf?: string;
 }
 
-// conf@9 stores data under the "cdnpro-nodejs" project directory:
-// ~/.config/cdnpro-nodejs/config.json (Linux), ~/Library/Preferences/cdnpro-nodejs/config.json
-// (macOS), or %APPDATA%\cdnpro-nodejs\Config\config.json (Windows).
-const store = new Conf<CdnProConfig>({
-  projectName: 'cdnpro',
-  defaults: {
-    defaultProfile: 'default',
-    profiles: {},
-  },
+// config.json in the "cdnpro-nodejs" directory (see configDirectory in json-store.ts).
+const store = new JsonStore<CdnProConfig>('config', {
+  defaultProfile: 'default',
+  profiles: {},
 });
 
 export async function resolveCredentials(globalOpts: GlobalOptions): Promise<ServerInfo> {
@@ -147,9 +142,9 @@ export async function saveProfile(name: string, profile: Profile): Promise<void>
 
   store.set('profiles', profiles);
 
-  // The file may now hold a plaintext secret; keep it owner-only. conf offers no
-  // file-mode option and atomically preserves the mode of an existing file, so
-  // setting it once is enough. (Windows ignores POSIX modes.)
+  // The file may now hold a plaintext secret; keep it owner-only. The store keeps
+  // the mode of an existing file when it rewrites it, so setting it once is
+  // enough. (Windows ignores POSIX modes.)
   if (profiles[name].secretKey !== undefined && process.platform !== 'win32') {
     try {
       fs.chmodSync(store.path, 0o600);

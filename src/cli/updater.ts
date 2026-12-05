@@ -10,7 +10,7 @@ import * as https from 'https';
 import * as fs from 'fs';
 import * as path from 'path';
 import { execSync, spawn } from 'child_process';
-import Conf from 'conf';
+import { JsonStore } from './json-store';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -63,16 +63,12 @@ export { CURRENT_VERSION };
 // Cache: check at most once per 24 hours per install.
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-const notifierStore = new Conf<{
+const notifierStore = new JsonStore<{
   lastCheckTime: number;
   latestKnownVersion: string;
-}>({
-  projectName: 'cdnpro',
-  configName: 'update-notifier',
-  defaults: {
-    lastCheckTime: 0,
-    latestKnownVersion: '',
-  },
+}>('update-notifier', {
+  lastCheckTime: 0,
+  latestKnownVersion: '',
 });
 
 // ---------------------------------------------------------------------------
