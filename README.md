@@ -196,6 +196,13 @@ Paginated list commands accept `--limit <n>` and `--offset <n>`. The reference-d
 - `admin apicall list` uses cursor pagination (`before`): it starts from `--before` when supplied
   and continues from the last item's `apiRequestId`. A missing or non-advancing cursor is an
   error (exit code 1).
+- `deploy list` and `validation list` return tasks newest first by submission time and take
+  either `--offset` or `--before <taskId>` (the ID of the last task of the previous page), never
+  both. `--all` pages with `before` from the last task's `id`, so tasks submitted while it runs
+  do not shift pages; it starts from `--before` when supplied and rejects `--offset`. The JSON
+  `meta` carries `hasMore`, and `total` (`count`) stays the same on every page.
+- `deploy list`, `validation list`, `purge list` and `prefetch list` default `--from` to 7 days
+  before `--to` or now, whichever is earlier. Pass `--from` to look further back.
 
 ### Exit Codes
 
@@ -342,8 +349,8 @@ cdnpro cert-version delete <certId> <version>
 cdnpro deploy list [--from <date>] [--to <date>] [--target <staging|production>]
                    [--status <waiting|inprogress|failed|succeeded>]
                    [--property <id>] [--cert <id>] [--search <keyword>]
-                   [--task-ids <id,...>] [--sort-by <field>]
-                   [--sort-order <asc|desc>] [--limit <n>] [--offset <n>]
+                   [--task-ids <id,...>] [--limit <n>]
+                   [--offset <n> | --before <taskId>]
                    [--report-range <scope>] [--all]
 cdnpro deploy get <id>
 cdnpro deploy create (--target <staging|production>
@@ -409,8 +416,8 @@ The `--wait` flag shows a spinner in a TTY and NDJSON progress lines when piped.
 cdnpro validation list [--from <date>] [--to <date>] [--property <id>]
                       [--property-version <version>]
                       [--status <waiting|"in progress"|failed|succeeded>]
-                      [--search <keyword>] [--sort-by <field>]
-                      [--sort-order <asc|desc>] [--limit <n>] [--offset <n>]
+                      [--search <keyword>] [--limit <n>]
+                      [--offset <n> | --before <taskId>]
                       [--report-range <scope>] [--all]
 cdnpro validation get <id>
 cdnpro validation create --property-id <id> --property-version <version>
@@ -420,6 +427,8 @@ cdnpro validation create --property-id <id> --property-version <version>
 ```
 
 `validation create` requires `--property-id` and `--property-version`, or `--file` to pass the full JSON body.
+
+`deploy list` and `validation list` still accept `--sort-by` and `--sort-order`, but the server ignores them: tasks are always newest first by submission time. Both lists default `--from` to 7 days before `--to` or now, whichever is earlier (see [Pagination and `--all`](#pagination-and---all)).
 
 ### Cache Operations
 
