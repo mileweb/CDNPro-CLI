@@ -36,6 +36,12 @@ export const SORT_OPTIONS: OptionMapping[] = [
   { flag: '--sort-order <order>', target: 'query', param: 'sortOrder', description: 'Sort direction: asc | desc' },
 ];
 
+/** Sort flags of lists that the server always returns newest first (deploy and validation tasks). */
+export const IGNORED_SORT_OPTIONS: OptionMapping[] = [
+  { flag: '--sort-by <field>',   target: 'query', param: 'sortBy',   description: 'Ignored by the server: tasks are always newest first by submission time' },
+  { flag: '--sort-order <order>', target: 'query', param: 'sortOrder', description: 'Ignored by the server: tasks are always newest first by submission time' },
+];
+
 export const REPORT_RANGE: OptionMapping = {
   flag: '--report-range <scope>',
   target: 'header',

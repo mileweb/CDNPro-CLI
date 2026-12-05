@@ -314,7 +314,7 @@ export interface paths {
         };
         /**
          * Get list of property validation tasks
-         * @description Get a list of property validation tasks including the associated property ID, version, submission time, and status. Filter the results using the query parameters.
+         * @description Get a list of property validation tasks including the associated property ID, version, submission time, and status. Filter the results using the query parameters. The tasks are returned newest first by submission time. To page through them, either set <code>offset</code>, or set <code>before</code> to the ID of the last task of the previous page.
          */
         get: operations["queryPropertyValidationList"];
         put?: never;
@@ -361,7 +361,7 @@ export interface paths {
         };
         /**
          * Get list of deployment tasks
-         * @description Get a summary of deployment tasks. Filter results using the query parameters. If you specify more than one query parameter, only the tasks meeting all criteria will be returned.
+         * @description Get a summary of deployment tasks. Filter results using the query parameters. If you specify more than one query parameter, only the tasks meeting all criteria will be returned. The tasks are returned newest first by submission time. To page through them, either set <code>offset</code>, or set <code>before</code> to the ID of the last task of the previous page.
          */
         get: operations["queryDeploymentTaskList"];
         put?: never;
@@ -6071,15 +6071,23 @@ export interface operations {
                 propertyVersion?: string;
                 /** @description Indicates the maximum number of validation tasks to return. */
                 limit?: number;
-                /** @description Indicates the index of the first validation task to return. */
+                /** @description Indicates the index of the first validation task to return. It cannot be used together with <code>before</code>. */
                 offset?: number;
+                /** @description ID of a validation task. Only the tasks listed after it are returned, so setting it to the ID of the last task of the previous page returns the next page. Unlike <code>offset</code>, it is not affected by tasks submitted between the calls. It cannot be used together with <code>offset</code>. */
+                before?: string;
                 /** @description The results will be filtered based on the presence of the value as a validation task ID or in a task name. */
                 search?: string;
-                /** @description Return results sorted by when the task was submitted (submissionTime) or when the task was completed (finishTime). */
+                /**
+                 * @deprecated
+                 * @description Ignored. The tasks are always returned newest first by submission time.
+                 */
                 sortBy?: "submissionTime" | "finishTime";
-                /** @description Return results sorted in ascending (asc) or descending (desc) order. */
+                /**
+                 * @deprecated
+                 * @description Ignored. The tasks are always returned newest first by submission time.
+                 */
                 sortOrder?: "asc" | "desc";
-                /** @description Enter an RFC 3339 format date to return validation tasks which were submitted by this date. */
+                /** @description Enter an RFC 3339 format date to return validation tasks which were submitted no earlier than this date. If it is not specified, it is 7 days before <code>enddate</code> or the current time, whichever is earlier. */
                 startdate?: string;
                 /** @description Enter an RFC 3339 format date to return validation tasks which were submitted no later than this date. */
                 enddate?: string;
@@ -6104,8 +6112,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description Total number of validation tasks */
+                        /** @description Total number of validation tasks that match the query parameters and the time range. It does not depend on <code>before</code>, so it stays the same on every page. */
                         count: number;
+                        /** @description Whether more validation tasks follow the ones in this response. To get them, call again with <code>before</code> set to the ID of the last task in this response. */
+                        hasMore: boolean;
                         /** @description Summarizes validation tasks. Further details about a validation task can be obtained by calling the <a href="/apidocs/property-validation/queryvalidationtask">Query a property validation task API</a>. */
                         validations: {
                             /** @description ID of the validation task. */
@@ -6143,6 +6153,18 @@ export interface operations {
             };
             /** @description The request was invalid. Refer to the response body for more details. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message?: string;
+                    };
+                };
+            };
+            /** @description The task specified in <code>before</code> was not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6282,8 +6304,10 @@ export interface operations {
     queryDeploymentTaskList: {
         parameters: {
             query?: {
-                /** @description Index of the first task to return. */
+                /** @description Index of the first task to return. It cannot be used together with <code>before</code>. */
                 offset?: number;
+                /** @description ID of a deployment task. Only the tasks listed after it are returned, so setting it to the ID of the last task of the previous page returns the next page. Unlike <code>offset</code>, it is not affected by tasks submitted between the calls. It cannot be used together with <code>offset</code>. */
+                before?: string;
                 /** @description Maximum number of tasks to return. */
                 limit?: number;
                 /** @description Only return deployment tasks related to this property. */
@@ -6296,11 +6320,17 @@ export interface operations {
                 search?: string;
                 /** @description A comma-separated list of task IDs indicating which ones to return. */
                 taskIds?: string;
-                /** @description Return results sorted by this value. */
+                /**
+                 * @deprecated
+                 * @description Ignored. The tasks are always returned newest first by submission time.
+                 */
                 sortBy?: "submissionTime" | "finishTime";
-                /** @description Return results in this order. */
+                /**
+                 * @deprecated
+                 * @description Ignored. The tasks are always returned newest first by submission time.
+                 */
                 sortOrder?: "asc" | "desc";
-                /** @description Enter an RFC 3339 format date to return deployments which were submitted by this date. */
+                /** @description Enter an RFC 3339 format date to return deployments which were submitted no earlier than this date. If it is not specified, it is 7 days before <code>enddate</code> or the current time, whichever is earlier. */
                 startdate?: string;
                 /** @description Enter an RFC 3339 format date to return deployments which were submitted no later than this date. */
                 enddate?: string;
@@ -6356,13 +6386,27 @@ export interface operations {
                             /** @description ID of the customer that deployed will be returned to a reseller using the Report-Range header with a value of self+children or children-only. */
                             customerId?: number;
                         }[];
-                        /** @description Total number of deployment tasks. */
+                        /** @description Total number of deployment tasks that match the query parameters and the time range. It does not depend on <code>before</code>, so it stays the same on every page. */
                         count: number;
+                        /** @description Whether more deployment tasks follow the ones in this response. To get them, call again with <code>before</code> set to the ID of the last task in this response. */
+                        hasMore: boolean;
                     };
                 };
             };
             /** @description The API call was invalid. Refer to the response body for details. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message?: string;
+                    };
+                };
+            };
+            /** @description The task specified in <code>before</code> was not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7574,7 +7618,7 @@ export interface operations {
     getPurgeRequestList: {
         parameters: {
             query?: {
-                /** @description RFC 3339 date indicating the beginning of the time period. It must be in UTC time, for example, "2019-11-01T01:00:00Z". */
+                /** @description RFC 3339 date indicating the beginning of the time period. It must be in UTC time, for example, "2019-11-01T01:00:00Z". If it is not specified, it is 7 days before <code>enddate</code> or the current time, whichever is earlier. */
                 startdate?: string;
                 /** @description RFC 3339 date indicating the end of the time period. It must be in UTC time, for example, "2019-11-01T01:00:00Z". */
                 enddate?: string;
@@ -12877,7 +12921,7 @@ export interface operations {
     "get-cdn-prefetches": {
         parameters: {
             query?: {
-                /** @description RFC 3339 date indicating the beginning of the time period. It must be in UTC time, for example, "2021-03-01T01:00:00Z". */
+                /** @description RFC 3339 date indicating the beginning of the time period. It must be in UTC time, for example, "2021-03-01T01:00:00Z". If it is not specified, it is 7 days before <code>enddate</code> or the current time, whichever is earlier. */
                 startdate?: string;
                 /** @description RFC 3339 date indicating the end of the time period. It must be in UTC time, for example, "2021-03-01T01:00:00Z". */
                 enddate?: string;

@@ -17,7 +17,7 @@ import {
 } from '../../option-map';
 
 export const PURGE_LIST_OPTIONS: OptionMapping[] = [
-  { flag: '--from <date>',             target: 'query', param: 'startdate',      description: 'Start date (RFC 3339 UTC)' },
+  { flag: '--from <date>',             target: 'query', param: 'startdate',      description: 'Start date (RFC 3339 UTC) [default: 7 days before --to or now, whichever is earlier]' },
   { flag: '--to <date>',               target: 'query', param: 'enddate',        description: 'End date (RFC 3339 UTC)' },
   { flag: '--target <env>',            target: 'query', param: 'target',         description: 'Filter by environment: staging | production' },
   { flag: '--action <action>',         target: 'query', param: 'action',         description: 'Filter by purge action: invalidate | delete' },
