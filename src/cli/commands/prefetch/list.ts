@@ -17,7 +17,7 @@ import {
 } from '../../option-map';
 
 export const PREFETCH_LIST_OPTIONS: OptionMapping[] = [
-  { flag: '--from <date>',   target: 'query', param: 'startdate', description: 'Start date (RFC 3339 UTC)' },
+  { flag: '--from <date>',   target: 'query', param: 'startdate', description: 'Start date (RFC 3339 UTC) [default: 7 days before --to or now, whichever is earlier]' },
   { flag: '--to <date>',     target: 'query', param: 'enddate',   description: 'End date (RFC 3339 UTC)' },
   { flag: '--search <term>', target: 'query', param: 'search',    description: 'Keyword search' },
   ...SORT_OPTIONS,

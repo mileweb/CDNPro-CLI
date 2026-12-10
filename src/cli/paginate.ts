@@ -22,6 +22,11 @@ export interface CursorPaging {
   before?: string;
 }
 
+/** Paging for lists that take either --offset or --before (deploy list, validation list). */
+export interface OffsetOrBeforePaging extends ListPaging {
+  before?: string;
+}
+
 export interface PagingHooks<T> {
   /** Receives each page of items. Defaults to JSONL on stdout. */
   emit?: (items: T[]) => void;
@@ -126,6 +131,29 @@ export function resolveListPaging(
   return { all, limit, offset, maxPages };
 }
 
+/**
+ * Validate and normalize --limit/--offset/--max-pages/--before for lists that accept both
+ * offset and before paging. The server rejects offset with before, and --all pages with
+ * before, so --offset is rejected with either.
+ */
+export function resolveOffsetOrBeforePaging(
+  opts: PagingOptionBag,
+  options: ResolveOptions,
+): OffsetOrBeforePaging {
+  const paging = resolveListPaging(opts, options);
+  const before = typeof opts.before === 'string' && opts.before.length > 0
+    ? opts.before
+    : undefined;
+  const offsetGiven = opts.offset !== undefined && opts.offset !== null && opts.offset !== '';
+  if (offsetGiven && before !== undefined) {
+    throw new CliError('VALIDATION', '--offset and --before cannot be used together');
+  }
+  if (offsetGiven && paging.all) {
+    throw new CliError('VALIDATION', '--all pages with --before; use --before instead of --offset');
+  }
+  return { ...paging, before };
+}
+
 /** Validate and normalize --limit/--max-pages/--before for cursor-based lists. */
 export function resolveCursorPaging(
   opts: PagingOptionBag,
@@ -196,17 +224,19 @@ export async function paginateOffset<T>(
 }
 
 /**
- * Stream every page of a cursor-based list (admin apicall) as JSONL.
+ * Stream every page of a cursor-based list as JSONL.
  *
- * - The next cursor is the last item's apiRequestId.
- * - Stops on an empty page, `hasMore: false`, or a missing cursor.
- * - A non-advancing cursor is an error (exit 1), not a quiet loop.
+ * - The next cursor is the last item's `cursorField`: apiRequestId for admin apicall, id for
+ *   deploy and validation tasks.
+ * - Stops on an empty page or `hasMore: false`.
+ * - A missing or non-advancing cursor is an error (exit 1), not a quiet loop.
  * - Reaching --max-pages with more data possible throws INCOMPLETE (exit 11).
  */
 export async function paginateCursor<T extends Record<string, unknown>>(
   fetchPage: (cursor: string | undefined, limit: number) => Promise<unknown>,
   opts: CursorPaging,
   hooks?: PagingHooks<T>,
+  cursorField = 'apiRequestId',
 ): Promise<void> {
   const emit = hooks?.emit ?? ((items: T[]) => printJsonl(items));
   const warn = hooks?.warn ?? ((message: string) => process.stderr.write(`Warning: ${message}\n`));
@@ -228,18 +258,18 @@ export async function paginateCursor<T extends Record<string, unknown>>(
     if (pages >= opts.maxPages) incomplete(opts.maxPages, emitted, warn);
 
     const last = items[items.length - 1];
-    const next = last['apiRequestId'];
+    const next = last[cursorField];
     if (next === undefined || next === null || next === '') {
       throw new CliError(
         'ERROR',
-        'Server did not return apiRequestId; cannot continue --all pagination',
+        `Server did not return ${cursorField}; cannot continue --all pagination`,
       );
     }
     const nextCursor = String(next);
     if (nextCursor === cursor) {
       throw new CliError(
         'ERROR',
-        `Cursor did not advance (apiRequestId ${nextCursor}); aborting --all pagination`,
+        `Cursor did not advance (${cursorField} ${nextCursor}); aborting --all pagination`,
       );
     }
     cursor = nextCursor;

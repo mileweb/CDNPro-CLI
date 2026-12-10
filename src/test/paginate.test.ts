@@ -4,6 +4,7 @@ import { CliError, EXIT_CODES } from '../cli/errors';
 import {
   resolveListPaging,
   resolveCursorPaging,
+  resolveOffsetOrBeforePaging,
   paginateOffset,
   paginateCursor,
 } from '../cli/paginate';
@@ -64,6 +65,25 @@ test('resolveCursorPaging uses apicall limits and cursor', () => {
   assert.deepEqual(all, { all: true, limit: 100, maxPages: 10, before: 'abc' });
 
   expectCliError(() => resolveCursorPaging({ limit: '101' }, opts), 'VALIDATION');
+});
+
+test('resolveOffsetOrBeforePaging takes either --offset or --before', () => {
+  const opts = { resource: 'deploy', operation: 'list' };
+  assert.deepEqual(
+    resolveOffsetOrBeforePaging({ before: 'task-1' }, opts),
+    { all: false, limit: 10, offset: 0, maxPages: 10, before: 'task-1' },
+  );
+  assert.deepEqual(
+    resolveOffsetOrBeforePaging({ offset: '20' }, opts),
+    { all: false, limit: 10, offset: 20, maxPages: 10, before: undefined },
+  );
+  assert.deepEqual(
+    resolveOffsetOrBeforePaging({ all: true, before: 'task-1' }, { ...opts, output: 'jsonl' }),
+    { all: true, limit: 100, offset: 0, maxPages: 10, before: 'task-1' },
+  );
+
+  expectCliError(() => resolveOffsetOrBeforePaging({ offset: '0', before: 'task-1' }, opts), 'VALIDATION');
+  expectCliError(() => resolveOffsetOrBeforePaging({ all: true, offset: '10' }, opts), 'VALIDATION');
 });
 
 test('paginateOffset advances by returned items and stops on an empty page', async () => {
@@ -144,6 +164,41 @@ test('paginateCursor follows apiRequestId cursors', async () => {
     { apiRequestId: 'b' },
     { apiRequestId: 'c' },
   ]);
+});
+
+test('paginateCursor follows task id cursors from --before', async () => {
+  const seenCursors: Array<string | undefined> = [];
+  const emitted: Record<string, unknown>[] = [];
+  const pages = [
+    { deploy: [{ id: 't3' }, { id: 't2' }], count: 3, hasMore: true },
+    { deploy: [{ id: 't1' }], count: 3, hasMore: false },
+  ];
+  let page = 0;
+
+  await paginateCursor<Record<string, unknown>>(
+    async (cursor) => {
+      seenCursors.push(cursor);
+      return pages[page++];
+    },
+    { all: true, limit: 2, maxPages: 10, before: 't4' },
+    { emit: (items) => emitted.push(...items) },
+    'id',
+  );
+
+  assert.deepEqual(seenCursors, ['t4', 't2']);
+  assert.deepEqual(emitted, [{ id: 't3' }, { id: 't2' }, { id: 't1' }]);
+});
+
+test('paginateCursor rejects a task page without the cursor field', async () => {
+  await assert.rejects(
+    () => paginateCursor<Record<string, unknown>>(
+      async () => ({ validations: [{ apiRequestId: 'x' }], hasMore: true }),
+      { all: true, limit: 100, maxPages: 10 },
+      { emit: () => undefined, warn: () => undefined },
+      'id',
+    ),
+    (err: unknown) => err instanceof CliError && err.code === 'ERROR' && /\bid\b/.test(err.message),
+  );
 });
 
 test('paginateCursor rejects a non-advancing cursor', async () => {
