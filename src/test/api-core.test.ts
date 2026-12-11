@@ -201,3 +201,53 @@ test('body-less GET and DELETE are not framed with Content-Length', async () => 
     assert.deepEqual(await core.request('DELETE', '/x'), { contentLength: null });
   });
 });
+
+test('the timeout message reports the configured limit and the elapsed time', async () => {
+  const previous = process.env['CDNPRO_REQUEST_TIMEOUT_MS'];
+  process.env['CDNPRO_REQUEST_TIMEOUT_MS'] = '300';
+  try {
+    await withServer(() => {
+      // Accept the request and never respond.
+    }, async (core) => {
+      await assert.rejects(core.request('GET', '/slow'), (err: unknown) => {
+        const e = err as Error & { code?: string };
+        assert.equal(e.code, 'ETIMEDOUT');
+        // 300ms is rendered in milliseconds; the elapsed time is reported too.
+        assert.match(e.message, /timed out after \d+(\.\d+)?(ms|s)/);
+        assert.match(e.message, /configured request timeout: 300ms/);
+        assert.match(e.message, /CDNPRO_REQUEST_TIMEOUT_MS/);
+        return true;
+      });
+    });
+  } finally {
+    if (previous === undefined) delete process.env['CDNPRO_REQUEST_TIMEOUT_MS'];
+    else process.env['CDNPRO_REQUEST_TIMEOUT_MS'] = previous;
+  }
+});
+
+test('a sub-millisecond timeout still times out instead of disabling the timer', async () => {
+  const previous = process.env['CDNPRO_REQUEST_TIMEOUT_MS'];
+  process.env['CDNPRO_REQUEST_TIMEOUT_MS'] = '0.5';
+  try {
+    await withServer(() => {
+      // Accept the request and never respond.
+    }, async (core) => {
+      let timer: NodeJS.Timeout | undefined;
+      const deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('request hung: timeout was disabled')), 5000);
+      });
+      try {
+        await assert.rejects(Promise.race([core.request('GET', '/slow'), deadline]), (err: unknown) => {
+          assert.equal((err as { code?: string }).code, 'ETIMEDOUT');
+          assert.match((err as Error).message, /configured request timeout: 1ms/);
+          return true;
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+    });
+  } finally {
+    if (previous === undefined) delete process.env['CDNPRO_REQUEST_TIMEOUT_MS'];
+    else process.env['CDNPRO_REQUEST_TIMEOUT_MS'] = previous;
+  }
+});

@@ -50,12 +50,14 @@ export function registerSchemaCommand(parent: Command): void {
       'both',
     )
     .action((resource: string | undefined, operation: string | undefined, opts: { direction: string }) => {
-      // No resource provided — show full syntax and resource list
+      // No resource provided — show full syntax and resource list. This is a
+      // listing, not a usage error: stdout and exit 0 so `cdnpro schema | grep`
+      // and `< /dev/null` checks work like any other read command.
       if (!resource) {
-        process.stderr.write(
+        process.stdout.write(
           `${SYNTAX}\n\nAvailable resources and operations:\n${formatAvailableResources()}\n`,
         );
-        process.exit(1);
+        return;
       }
 
       // Resource provided but no operation
@@ -65,12 +67,12 @@ export function registerSchemaCommand(parent: Command): void {
           process.stderr.write(
             `Unknown resource: '${resource}'\n\n${SYNTAX}\n\nAvailable resources:\n${getUniqueResources().map(r => `  ${r}`).join('\n')}\n`,
           );
-        } else {
-          process.stderr.write(
-            `Missing operation for resource '${resource}'.\n\n${SYNTAX}\n\nAvailable operations for '${resource}':\n${ops.map(op => `  cdnpro schema ${resource} ${op}`).join('\n')}\n`,
-          );
+          process.exit(1);
         }
-        process.exit(1);
+        process.stdout.write(
+          `Missing operation for resource '${resource}'.\n\n${SYNTAX}\n\nAvailable operations for '${resource}':\n${ops.map(op => `  cdnpro schema ${resource} ${op}`).join('\n')}\n`,
+        );
+        return;
       }
 
       // Validate --direction
