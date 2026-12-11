@@ -52,6 +52,10 @@ export function normalizeHost(input: string): string {
     );
   }
 
+  // Reject a port the socket layer cannot use here as well, so `auth login`
+  // cannot save a profile that every later command would refuse.
+  splitHostPort(host);
+
   return host;
 }
 

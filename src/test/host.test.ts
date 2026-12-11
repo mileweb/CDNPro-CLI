@@ -23,6 +23,12 @@ test('normalizeHost rejects a value that is not a host', () => {
   }
 });
 
+test('normalizeHost rejects an out-of-range port before a profile is saved', () => {
+  for (const bad of ['localhost:0', 'localhost:70000', 'https://localhost:99999/']) {
+    assert.throws(() => normalizeHost(bad), isConfigError, bad);
+  }
+});
+
 test('normalizeHost rejects schemes other than http/https', () => {
   assert.throws(() => normalizeHost('ftp://ngapi.cdnetworks.com'), isConfigError);
 });
