@@ -6196,7 +6196,18 @@ export interface operations {
                     propertyId: string;
                     /** @description Indicates the version of the property to validate. */
                     version: number;
-                    /** @description ID of a webhook to call when the validation task completes. */
+                    /**
+                     * @description ID of a webhook to call when the validation task completes. The webhook URL is called with HTTP POST and this JSON body:
+                     *     <code>
+                     *     {
+                     *       "subject": "CDN Pro Task Event",
+                     *       "taskType": "propertyValidation",
+                     *       "taskId": "5f1a2b3c4d5e6f7890abcdef",
+                     *       "succeeded": false,
+                     *       "message": "unknown directive \"prox_pass\" in edge logic line 12"
+                     *     }
+                     *     </code>
+                     */
                     webhook?: string;
                 };
             };
@@ -6465,7 +6476,18 @@ export interface operations {
                         /** @description Indicates the version of the certificate or property to deploy or remove. */
                         version?: string;
                     }[];
-                    /** @description ID of a webhook to call when the deployment task completes. */
+                    /**
+                     * @description ID of a webhook to call when the deployment task completes. The webhook URL is called with HTTP POST and this JSON body:
+                     *     <code>
+                     *     {
+                     *       "subject": "CDN Pro Task Event",
+                     *       "taskType": "deployment",
+                     *       "taskId": "a91c0e7b6d4f4e2a9c1b8d7055e3aa10",
+                     *       "succeeded": false,
+                     *       "message": "Error - property version 3 failed to deploy,Warning - hostname www.example.com was skipped"
+                     *     }
+                     *     </code>
+                     */
                     webhook?: string;
                 };
                 "application/xml": {
@@ -7768,7 +7790,19 @@ export interface operations {
                      * @enum {string}
                      */
                     target: "staging" | "production";
-                    /** @description ID of a webhook to call when the purge task completes. */
+                    /**
+                     * @description ID of a webhook to call when the purge task completes. The webhook URL is called with HTTP POST and this JSON body. One call can report several purge tasks:
+                     *     <code>
+                     *     {
+                     *       "subject": "CDN Pro Task Event",
+                     *       "taskType": "purge",
+                     *       "taskList": [
+                     *         { "taskId": "purge-2", "successRate": 100, "message": null },
+                     *         { "taskId": "purge-ok", "successRate": 50, "message": null }
+                     *       ]
+                     *     }
+                     *     </code>
+                     */
                     webhook?: string;
                     /**
                      * @description Regular expression patterns used to match the cache key. Each must begin with the following format:
@@ -13042,7 +13076,18 @@ export interface operations {
                      * @description RFC 3339 date indicating when the prefetch should begin. This must be in UTC time, for example, "2021-03-06T00:00:00Z".
                      */
                     startTime?: string;
-                    /** @description ID of a webhook to call when the prefetch task completes. */
+                    /**
+                     * @description ID of a webhook to call when the prefetch task completes. The webhook URL is called with HTTP POST and this JSON body:
+                     *     <code>
+                     *     {
+                     *       "subject": "CDN Pro Task Event",
+                     *       "taskType": "prefetch",
+                     *       "taskList": [
+                     *         { "taskId": "fcd6b8c027ac4fcff70c6b37", "successRate": 90, "message": null }
+                     *       ]
+                     *     }
+                     *     </code>
+                     */
                     webhook?: string;
                 };
             };
@@ -13925,6 +13970,13 @@ export interface operations {
                             lastCallTime?: string;
                             /** @description Total number of times the webhook has been called. */
                             totalCalls: number;
+                            /** @description Result of the most recent call, after retries. Either the HTTP status code returned by your server, such as <code>200</code> or <code>503</code>, or one of: <code>DNS Failed</code>, <code>Invalid IP</code>, <code>Unreachable</code>, <code>Connect Timeout</code>, <code>Read Timeout</code>, <code>TLS Error</code>, <code>Proxy Error</code>. Omitted if the webhook has not been called since it was created or since its URL last changed. */
+                            lastStatus?: string;
+                            /**
+                             * Format: double
+                             * @description How long the most recent call took in seconds, to three decimal places, including any retries and the pauses between them. Omitted when lastStatus is not returned.
+                             */
+                            lastDurationInSec?: number;
                             /** @description Whether the webhook requires credentials to access. */
                             hasCredentials: boolean;
                         }[];
@@ -13964,23 +14016,12 @@ export interface operations {
                     /** @description Optional description of the webhook. */
                     description?: string;
                     /**
-                     * @description That URL that will be called when the asynchronous task has completed. The HTTP POST method will be used. The body will in JSON format:
-                     *     <code>
-                     *     { "subject": "{some text}",
-                     *       "taskType": "{task type}",
-                     *       "taskList": [
-                     *         { "taskId": "{task id 1}",
-                     *           ...
-                     *         },
-                     *         { "taskId": "{task id 2}",
-                     *           ...
-                     *         }
-                     *       ]
-                     *     }
-                     *     </code>
+                     * @description The URL that is called with HTTP POST when an asynchronous task that references this webhook completes. The JSON body depends on the task. See the webhook field when <a href="/apidocs/deployment-management/createdeployment">creating a deployment task</a>, <a href="/apidocs/property-validation/createvalidationtask">creating a validation task</a>, <a href="/apidocs/content-management/createpurge">creating a purge request</a>, or <a href="/apidocs/content-management/post-cdn-prefetches">creating a prefetch request</a>.
+                     *
+                     *     The URL must use http or https and must not contain a user name or password. Its host must resolve to a public internet address: names that do not resolve, private and reserved addresses, and our own CDN domains are rejected with <code>InvalidURL</code>, and the message says which rule the URL broke. The address is checked again before each call. Redirects are not followed, so a 3xx response counts as a failed call.
                      */
                     url: string;
-                    /** @description Optional credentials passed to the URL. If requiring credentials your server should support HTTP Basic authentication the same way we do. Refer to <a href="/apidocs">Authentication summary</a>. In particular, the <i>password</i> will be the secretKey encoded with the current date. */
+                    /** @description Optional credentials passed to the URL. If requiring credentials your server should support HTTP Basic authentication the same way we do. Refer to <a href="#security-details">Authentication summary</a>. In particular, the <i>password</i> will be the secretKey encoded with the current date. */
                     credentials?: {
                         /** @description The username passed to the URL on your server. */
                         user: string;
@@ -14054,28 +14095,13 @@ export interface operations {
                         name: string;
                         /** @description An optional description of the webhook. */
                         description?: string;
-                        /**
-                         * @description That URL that will be called when the asynchronous task has completed. The HTTP POST method will be used. The body will in JSON format:
-                         *     <code>
-                         *     { "subject": "{some text}",
-                         *       "taskType": "{task type}",
-                         *       "taskList": [
-                         *         { "taskId": "{task id 1}",
-                         *           ...
-                         *         },
-                         *         { "taskId": "{task id 2}",
-                         *           ...
-                         *         }
-                         *       ]
-                         *     }
-                         *     </code>
-                         */
+                        /** @description The URL that is called with HTTP POST when an asynchronous task that references this webhook completes. The JSON body depends on the task. See the webhook field when <a href="/apidocs/deployment-management/createdeployment">creating a deployment task</a>, <a href="/apidocs/property-validation/createvalidationtask">creating a validation task</a>, <a href="/apidocs/content-management/createpurge">creating a purge request</a>, or <a href="/apidocs/content-management/post-cdn-prefetches">creating a prefetch request</a>. */
                         url: string;
-                        /** @description Optional credentials passed to the URL. If requiring credentials your server should support HTTP Basic authentication the same way we do. Refer to <a href="/apidocs">Authentication summary</a>. In particular, the <i>password</i> will be the secretKey encoded with the current date. */
+                        /** @description Optional credentials passed to the URL. If requiring credentials your server should support HTTP Basic authentication the same way we do. Refer to <a href="#security-details">Authentication summary</a>. In particular, the <i>password</i> will be the secretKey encoded with the current date. */
                         credentials?: {
                             /** @description The username passed to the URL on your server. */
                             user: string;
-                            /** @description A string that is encoded with the date and passed in the Authorization header to your server. */
+                            /** @description A string that is encoded with the date and passed in the Authorization header to your server. For security, the middle of the value is masked out by asterisk characters when you retrieve the webhook. */
                             secretKey: string;
                         };
                         metaData?: {
@@ -14096,6 +14122,13 @@ export interface operations {
                             lastCallTime?: string;
                             /** @description Number of times the webhook has been called. */
                             totalCalls?: number;
+                            /** @description Result of the most recent call, after retries. Either the HTTP status code returned by your server, such as <code>200</code> or <code>503</code>, or one of: <code>DNS Failed</code>, <code>Invalid IP</code>, <code>Unreachable</code>, <code>Connect Timeout</code>, <code>Read Timeout</code>, <code>TLS Error</code>, <code>Proxy Error</code>. Omitted if the webhook has not been called since it was created or since its URL last changed. */
+                            lastStatus?: string;
+                            /**
+                             * Format: double
+                             * @description How long the most recent call took in seconds, to three decimal places, including any retries and the pauses between them. Omitted when lastStatus is not returned.
+                             */
+                            lastDurationInSec?: number;
                         };
                     };
                 };
@@ -14174,23 +14207,12 @@ export interface operations {
                     /** @description An optional description of the webhook. */
                     description?: string;
                     /**
-                     * @description That URL that will be called when the asynchronous task has completed. The HTTP POST method will be used. The body will in JSON format:
-                     *     <code>
-                     *     { "subject": "{some text}",
-                     *       "taskType": "{task type}",
-                     *       "taskList": [
-                     *         { "taskId": "{task id 1}",
-                     *           ...
-                     *         },
-                     *         { "taskId": "{task id 2}",
-                     *           ...
-                     *         }
-                     *       ]
-                     *     }
-                     *     </code>
+                     * @description The URL that is called with HTTP POST when an asynchronous task that references this webhook completes. The JSON body depends on the task. See the webhook field when <a href="/apidocs/deployment-management/createdeployment">creating a deployment task</a>, <a href="/apidocs/property-validation/createvalidationtask">creating a validation task</a>, <a href="/apidocs/content-management/createpurge">creating a purge request</a>, or <a href="/apidocs/content-management/post-cdn-prefetches">creating a prefetch request</a>.
+                     *
+                     *     The URL must use http or https and must not contain a user name or password. Its host must resolve to a public internet address: names that do not resolve, private and reserved addresses, and our own CDN domains are rejected with <code>InvalidURL</code>, and the message says which rule the URL broke. The address is checked again before each call. Redirects are not followed, so a 3xx response counts as a failed call.
                      */
                     url?: string;
-                    /** @description Optional credentials passed to the URL. If requiring credentials your server should support HTTP Basic authentication the same way we do. Refer to <a href="/apidocs">Authentication summary</a>. In particular, the <i>password</i> will be the secretKey encoded with the current date. */
+                    /** @description Optional credentials passed to the URL. If requiring credentials your server should support HTTP Basic authentication the same way we do. Refer to <a href="#security-details">Authentication summary</a>. In particular, the <i>password</i> will be the secretKey encoded with the current date. */
                     credentials?: {
                         /** @description The username passed to the URL on your server. */
                         user?: string;
@@ -14207,6 +14229,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request was invalid. Refer to the response body for details. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code?: string;
+                        message?: string;
+                    };
+                };
             };
             /** @description The webhook could not be updated. */
             404: {

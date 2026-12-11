@@ -22,6 +22,24 @@ export const WEBHOOK_LIST_OPTIONS: OptionMapping[] = [
   MAX_PAGES,
 ];
 
+/**
+ * Columns shown by `--output table`, most useful first.
+ *
+ * `webhook list` returns the call statistics as top-level fields, so the explicit list keeps the
+ * table stable instead of following whichever keys a row happens to carry. `webhook get` keeps the
+ * API's `metaData` container as it is, because that is how the response is nested.
+ */
+export const WEBHOOK_LIST_COLUMNS: string[] = [
+  'id',
+  'name',
+  'lastStatus',
+  'lastDurationInSec',
+  'totalCalls',
+  'lastCallTime',
+  'lastUpdateTime',
+  'hasCredentials',
+];
+
 export function registerWebhookListCommand(parent: Command): void {
   const cmd = parent
     .command('list')
@@ -62,7 +80,7 @@ export function registerWebhookListCommand(parent: Command): void {
 
       const effectiveFmt = fmt ?? (process.stdout.isTTY ? 'table' : 'json');
       if (effectiveFmt === 'table') {
-        printTable(items);
+        printTable(items, WEBHOOK_LIST_COLUMNS);
       } else if (effectiveFmt === 'jsonl') {
         printJsonl(items);
       } else {
