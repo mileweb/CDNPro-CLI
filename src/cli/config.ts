@@ -3,6 +3,7 @@ import * as readline from 'readline';
 import { ServerInfo } from '../client/ApiCore';
 import { CliError } from './errors';
 import { JsonStore } from './json-store';
+import { normalizeHost } from './host';
 import { isKeychainAvailable, warnKeychainUnavailable, getSecret, setSecret, deleteSecret } from './keychain';
 
 /** Shape stored in config.json — never contains the secret key. */
@@ -51,7 +52,7 @@ export async function resolveCredentials(globalOpts: GlobalOptions): Promise<Ser
   const flagCount = [globalOpts.host, globalOpts.user, globalOpts.secretKey].filter(Boolean).length;
   if (flagCount === 3) {
     return {
-      host: globalOpts.host!,
+      host: normalizeHost(globalOpts.host!),
       user: globalOpts.user!,
       secretKey: globalOpts.secretKey!,
     };
@@ -72,7 +73,7 @@ export async function resolveCredentials(globalOpts: GlobalOptions): Promise<Ser
   if (requestedProfile === undefined) {
     if (envCount === 3) {
       return {
-        host: process.env['CDNPRO_HOST']!,
+        host: normalizeHost(process.env['CDNPRO_HOST']!),
         user: process.env['CDNPRO_USER']!,
         secretKey: process.env['CDNPRO_SECRETKEY']!,
       };
@@ -109,7 +110,7 @@ export async function resolveCredentials(globalOpts: GlobalOptions): Promise<Ser
     }
 
     return {
-      host: profile.host,
+      host: normalizeHost(profile.host),
       user: profile.user,
       secretKey,
     };

@@ -201,3 +201,26 @@ test('body-less GET and DELETE are not framed with Content-Length', async () => 
     assert.deepEqual(await core.request('DELETE', '/x'), { contentLength: null });
   });
 });
+
+test('the timeout message reports the configured limit and the elapsed time', async () => {
+  const previous = process.env['CDNPRO_REQUEST_TIMEOUT_MS'];
+  process.env['CDNPRO_REQUEST_TIMEOUT_MS'] = '300';
+  try {
+    await withServer(() => {
+      // Accept the request and never respond.
+    }, async (core) => {
+      await assert.rejects(core.request('GET', '/slow'), (err: unknown) => {
+        const e = err as Error & { code?: string };
+        assert.equal(e.code, 'ETIMEDOUT');
+        // 300ms rounds to 0.3s; the elapsed time is reported the same way.
+        assert.match(e.message, /timed out after \d+(\.\d+)?s/);
+        assert.match(e.message, /configured request timeout: 0\.3s/);
+        assert.match(e.message, /CDNPRO_REQUEST_TIMEOUT_MS/);
+        return true;
+      });
+    });
+  } finally {
+    if (previous === undefined) delete process.env['CDNPRO_REQUEST_TIMEOUT_MS'];
+    else process.env['CDNPRO_REQUEST_TIMEOUT_MS'] = previous;
+  }
+});

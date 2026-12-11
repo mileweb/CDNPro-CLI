@@ -1,9 +1,11 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
+import * as readline from 'readline';
 import {
   saveProfile,
   deleteProfile,
   listProfiles,
+  getProfile,
   getDefaultProfile,
   setDefaultProfile,
   resolveCredentials,
@@ -11,40 +13,147 @@ import {
   Profile,
   GlobalOptions,
 } from '../config';
+import { normalizeHost } from '../host';
 import { CDNProClient } from '../../client/CDNProClient';
 import { handleError, CliError } from '../errors';
+
+interface LoginOpts {
+  profile?: string;
+  host?: string;
+  user?: string;
+  secretKey?: string;
+  force?: boolean;
+}
+
+/**
+ * Ask before replacing an existing profile whose host or username would change.
+ * Declining (or closing stdin) leaves the stored profile untouched.
+ */
+async function confirmProfileOverwrite(profileName: string): Promise<void> {
+  process.stdin.ref();
+  process.stdin.resume();
+
+  const answer = await new Promise<string | null>((resolve) => {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    let answered = false;
+    rl.on('close', () => { if (!answered) resolve(null); });
+    rl.question(
+      `Profile "${profileName}" already exists with different values. Overwrite? [y/N] `,
+      (ans) => {
+        answered = true;
+        rl.close();
+        resolve(ans);
+      },
+    );
+  });
+
+  process.stdin.pause();
+  process.stdin.unref();
+
+  if (answer === null || !['y', 'yes'].includes(answer.trim().toLowerCase())) {
+    process.stderr.write(`Aborted: profile "${profileName}" was not changed.\n`);
+    throw new CliError('CONFIG_ERROR', `Profile "${profileName}" was not changed.`, undefined, true);
+  }
+}
 
 export function registerAuthCommands(parent: Command): void {
   const auth = parent
     .command('auth')
     .description('Manage credential profiles');
 
-  // cdnpro auth login [--profile <name>]
+  // cdnpro auth login [--profile <name>] [--host <h> --user <u> --secret-key <k>]
   auth
     .command('login')
     .description('Save API credentials to a named profile')
     .option('-p, --profile <name>', 'Profile name to create or overwrite', 'default')
-    .action(async (opts: { profile?: string }, cmd: Command) => {
+    .option('--host <host>', 'API host (non-interactive)')
+    .option('--user <user>', 'API username (non-interactive)')
+    .option('--secret-key <key>', 'API secret key (non-interactive)')
+    .option('--force', 'Overwrite an existing profile without asking for confirmation')
+    .action(async (opts: LoginOpts, cmd: Command) => {
       try {
-        // The root command owns the same -p/--profile flag and consumes it
-        // before this command does, so the local option stays at its default.
-        // optsWithGlobals() is the name the user actually passed.
-        const profileName = cmd.optsWithGlobals<GlobalOptions>().profile ?? opts.profile ?? 'default';
-        console.log(`Configuring profile: ${chalk.bold(profileName)}\n`);
+        // The root command owns the same flags and consumes them before this
+        // command does, so read optsWithGlobals() first (the local option stays
+        // at its default) and fall back to the local one.
+        const globals = cmd.optsWithGlobals<GlobalOptions>();
+        const profileName = globals.profile ?? opts.profile ?? 'default';
 
-        const host = await promptInput('API host', false, 'ngapi.cdnetworks.com');
-        const user = await promptInput('Username');
-        const secretKey = await promptInput('Secret key', true);
+        const flagHost = globals.host ?? opts.host;
+        const flagUser = globals.user ?? opts.user;
+        const flagSecret = globals.secretKey ?? opts.secretKey;
 
-        if (!host.trim() || !user.trim() || !secretKey.trim()) {
-          throw new CliError('CONFIG_ERROR', 'Host, username, and secret key are all required.');
+        const envHost = process.env['CDNPRO_HOST'];
+        const envUser = process.env['CDNPRO_USER'];
+        const envSecret = process.env['CDNPRO_SECRETKEY'];
+
+        const flagCount = [flagHost, flagUser, flagSecret].filter(Boolean).length;
+        const envCount = [envHost, envUser, envSecret].filter(Boolean).length;
+
+        let host: string;
+        let user: string;
+        let secretKey: string;
+        let fromPrompt = false;
+
+        if (flagCount === 3) {
+          host = flagHost!;
+          user = flagUser!;
+          secretKey = flagSecret!;
+        } else if (flagCount > 0) {
+          // Never prompt for the rest: the caller meant to run this
+          // non-interactively, and mixing sources is ambiguous.
+          throw new CliError(
+            'CONFIG_ERROR',
+            '--host, --user, and --secret-key must be supplied together (or omit all three to be prompted).',
+          );
+        } else if (envCount === 3) {
+          host = envHost!;
+          user = envUser!;
+          secretKey = envSecret!;
+          process.stderr.write(
+            `Using CDNPRO_HOST, CDNPRO_USER and CDNPRO_SECRETKEY for profile "${profileName}".\n`,
+          );
+        } else {
+          if (envCount > 0) {
+            process.stderr.write(
+              'Warning: CDNPRO_HOST, CDNPRO_USER and CDNPRO_SECRETKEY must all be set to be used; ' +
+                'ignoring the partial set and prompting instead.\n',
+            );
+          }
+          const existing = getProfile(profileName);
+          console.log(`Configuring profile: ${chalk.bold(profileName)}\n`);
+          host = await promptInput('API host', false, existing?.host ?? 'ngapi.cdnetworks.com');
+          user = await promptInput('Username', false, existing?.user);
+          secretKey = await promptInput('Secret key', true);
+          fromPrompt = true;
+
+          if (!host.trim() || !user.trim() || !secretKey.trim()) {
+            throw new CliError('CONFIG_ERROR', 'Host, username, and secret key are all required.');
+          }
         }
 
+        // Strip a pasted https:// prefix or trailing slash, and reject a value
+        // that is not a host at all (e.g. a command typed at the prompt).
         const profile: Profile = {
-          host: host.trim(),
+          host: normalizeHost(host),
           user: user.trim(),
           secretKey: secretKey.trim(),
         };
+
+        const existing = getProfile(profileName);
+        const changesIdentity =
+          existing !== undefined &&
+          (existing.host !== profile.host || existing.user !== profile.user);
+
+        if (changesIdentity && !opts.force) {
+          if (fromPrompt) {
+            await confirmProfileOverwrite(profileName);
+          } else {
+            process.stderr.write(
+              `Warning: overwriting profile "${profileName}" ` +
+                `(${existing.host} / ${existing.user} -> ${profile.host} / ${profile.user}).\n`,
+            );
+          }
+        }
 
         // Read count before saving to correctly detect "first profile"
         const existingBefore = listProfiles();
@@ -56,7 +165,7 @@ export function registerAuthCommands(parent: Command): void {
           setDefaultProfile(profileName);
         }
 
-        console.log(chalk.green(`\nProfile "${profileName}" saved.`));
+        console.log(chalk.green(`Profile "${profileName}" saved (${profile.host}, user ${profile.user}).`));
       } catch (err) {
         handleError(err);
       }

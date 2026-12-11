@@ -1,5 +1,4 @@
 import * as fs from 'fs';
-import * as crypto from 'crypto';
 import { Command } from 'commander';
 import { resolveCredentials, GlobalOptions } from '../../config';
 import { CDNProClient } from '../../../client/CDNProClient';
@@ -7,6 +6,7 @@ import { handleError } from '../../errors';
 import { CliError } from '../../errors';
 import { printWriteResult } from '../../output';
 import { readBodyFile, checkRequiredOption, validateRequestOrThrow } from '../../util';
+import { encryptPrivateKey, encryptBodyPrivateKey, isPemPrivateKey } from '../../cert-crypto';
 import { getCertExample } from './example';
 import {
   OptionMapping,
@@ -47,26 +47,6 @@ function readPemFile(filePath: string, label: string): string {
   } catch (e) {
     throw new CliError('ERROR', `Cannot read ${label} file "${filePath}": ${(e as Error).message}`);
   }
-}
-
-function encryptPrivateKey(pemContent: string, secretKey: string, dateStr: string): string {
-  const hmac = crypto.createHmac('sha256', secretKey);
-  hmac.update(dateStr);
-  const hexDigest = hmac.digest('hex');
-
-  const ivHex = hexDigest.substring(0, 32);
-  const keyHex = hexDigest.substring(32, 64);
-
-  const cipher = crypto.createCipheriv(
-    'aes-128-cbc',
-    Buffer.from(keyHex, 'hex'),
-    Buffer.from(ivHex, 'hex'),
-  );
-  const encrypted = Buffer.concat([
-    cipher.update(Buffer.from(pemContent, 'utf8')),
-    cipher.final(),
-  ]);
-  return encrypted.toString('base64');
 }
 
 interface UpdateOpts {
@@ -224,29 +204,39 @@ export function registerCertUpdateCommand(parent: Command): void {
       const serverInfo = await resolveCredentials(globals);
       const client = new CDNProClient(serverInfo);
 
+      // The API requires the private key to be encrypted with the request's
+      // Date header. Do that here for the flags-built body and for a `--file`
+      // body that still carries a plaintext PEM key.
+      const dateStr = new Date().toUTCString();
+      let keyEncrypted = false;
+
       if (isUpload) {
-        const dateStr = new Date().toUTCString();
         const newVersion = body['newVersion'] as Record<string, unknown>;
+        if (!isPemPrivateKey(uploadKeyPem)) {
+          throw new CliError(
+            'VALIDATION',
+            `--key "${opts.key}" does not contain a PEM private key ` +
+              '(expected a -----BEGIN ... PRIVATE KEY----- block).',
+          );
+        }
         newVersion['privateKey'] = encryptPrivateKey(
           uploadKeyPem as string,
           serverInfo.secretKey,
           dateStr,
         );
-
-        const reqOptions = {
-          ...(globals.onBehalfOf ? { onBehalfOf: globals.onBehalfOf } : {}),
-          ...(globals.verbose ? { verbose: globals.verbose } : {}),
-          dateOverride: dateStr,
-        };
-
-        await client.certificates.update(certId, body, { ...reqOptions, raw: true, dateOverride: dateStr });
-        emitUpdateSuccess(certId, globals);
-        return;
+        keyEncrypted = true;
+      } else if (isFile && encryptBodyPrivateKey(body, serverInfo.secretKey, dateStr)) {
+        keyEncrypted = true;
+        process.stderr.write(
+          'Encrypted newVersion.privateKey from --file with the API secret key before upload.\n',
+        );
       }
 
       const reqOptions = {
         ...(globals.onBehalfOf ? { onBehalfOf: globals.onBehalfOf } : {}),
         ...(globals.verbose ? { verbose: globals.verbose } : {}),
+        // Auth and encryption must use the same Date for the server to decrypt.
+        ...(keyEncrypted ? { dateOverride: dateStr } : {}),
       };
 
       await client.certificates.update(certId, body, { ...reqOptions, raw: true });

@@ -63,7 +63,27 @@ cdnpro auth login --profile staging
 # Otherwise the existing default stays until you switch it.
 ```
 
-Running login again for an existing name overwrites that profile's host, username, and secret key. It does not ask for confirmation.
+Running login again for an existing name updates that profile. When the host or username would
+change, login asks `Overwrite? [y/N]` before saving; declining, or closing stdin, leaves the stored
+profile untouched and exits 9. Values supplied by flags or `CDNPRO_*` variables are applied without
+prompting — a warning on stderr shows the old and new identity — and `--force` skips the question.
+
+`auth login` also runs without prompts:
+
+```bash
+cdnpro auth login --profile ci --host qa1.example.com --user ci-bot --secret-key "$CDNPRO_SECRET"
+# --host, --user, and --secret-key must be given together; a partial set exits 9.
+
+CDNPRO_HOST=qa1.example.com CDNPRO_USER=ci-bot CDNPRO_SECRETKEY=... cdnpro auth login --profile ci
+# With no flags, all three CDNPRO_* variables are used instead of prompting.
+```
+
+A pasted host may include `https://` and a trailing slash; both are stripped before saving, and a
+value that is not a bare hostname (it contains a path, query, or space) is rejected with exit 9.
+Prompts for an existing profile show the stored host and username as defaults.
+
+`--secret-key` exposes the secret in your shell history and in the process list (`ps`). For
+automation, prefer the `CDNPRO_SECRETKEY` variable or a value injected from your OS keychain.
 
 ### Managing profiles
 
@@ -151,6 +171,10 @@ Enumerated option values (e.g. `--target`, `--status`, `--action`) and date-time
 sent. Date-times must be RFC 3339 with a timezone. An invalid value exits with code 4 and lists the
 accepted values or expected format.
 
+Each HTTP request times out after 30 seconds. Set `CDNPRO_REQUEST_TIMEOUT_MS` to a positive number
+of milliseconds to change that. A timeout exits with code 8 and the message reports the configured
+limit alongside the time actually elapsed.
+
 ## Output Formats
 
 | Format | When used | Description |
@@ -224,6 +248,7 @@ stderr.
 | 9 | Configuration error (missing/partial credentials, unknown profile) |
 | 10 | Precondition failed (HTTP 412, e.g. `--if-unmodified-since`) |
 | 11 | Incomplete (`--all` stopped at `--max-pages`) |
+| 12 | Conflict (HTTP 409, e.g. a resource is busy or locked by another operation) |
 
 ## Commands
 
@@ -308,7 +333,13 @@ cdnpro cert download-csr <id> [--dcv <provider>] [--out <file>]   # prints to st
 | **Upload** | `--cert <file>` + `--key <file>` | Upload a PEM certificate and private key. The private key is encrypted client-side (AES-128-CBC with HMAC-SHA256 key derivation) before transmission. Use `--ca <file>` to include the CA chain. |
 | **Self-signed** | `--self-signed <RSA2048\|ECC256>` | Have the server generate the certificate and private key. Requires `--common-name`. Repeatable `--san` for Subject Alternative Names. Optional subject fields: `--country`, `--state`, `--city`, `--company`, `--department`, `--email`. |
 | **CA-only** | `--ca-only --ca <file>` | Register a CA certificate without a leaf certificate or private key. |
-| **File** | `--file <path>` | Provide the full JSON request body. Use `--example` to print a schema-based example body and exit. |
+| **File** | `--file <path>` | Provide the full JSON request body. Use `--example` to print a schema-based example body and exit. If `newVersion.privateKey` is a plaintext PEM key, it is encrypted before upload the same way as upload mode. |
+
+Private keys are never sent in the clear. Upload mode and a plaintext PEM key in a `--file` body are
+encrypted with AES-128-CBC using a key derived from your API secret key and the request's `Date`
+header, and the CLI sends that same date so the server can decrypt it. A `--file` value that is not
+PEM — `RSA2048`/`ECC256` for a self-signed body, or a key that is already encrypted — is passed
+through unchanged. The key must be the one that matches the certificate.
 
 **Upload mode flags** (`cert create` / `cert update`):
 
@@ -408,7 +439,7 @@ cdnpro deploy create (--target <staging|production>
 | `--timeout <seconds>` | Max wait time (default: 600) |
 | `--poll-interval <seconds>` | Poll frequency in seconds (default: 30) |
 
-The `--wait` flag shows a spinner in a TTY and NDJSON progress lines when piped. `--timeout` and `--poll-interval` must be positive integers and are validated before the request is sent. Polling carries `--on-behalf-of`, makes a final poll at the deadline, and tolerates a few transient errors (429, 5xx, dropped connections) while the task keeps running. If the server returns no resource ID for a created resource, the command exits 1 instead of printing an empty ID.
+The `--wait` flag shows a spinner in a TTY and NDJSON progress lines on stderr when piped; stdout is reserved for the final result, so `-o json` still emits exactly one JSON document. `--timeout` and `--poll-interval` must be positive integers and are validated before the request is sent. Polling carries `--on-behalf-of`, makes a final poll at the deadline, and tolerates a few transient errors (429, 5xx, dropped connections) while the task keeps running. If the server returns no resource ID for a created resource, the command exits 1 instead of printing an empty ID.
 
 ### Validation
 
@@ -448,6 +479,12 @@ cdnpro purge create --target <staging|production> [--url <url>] [--dir <dir>] [-
 
 `purge create` requires at least one of `--url`, `--dir`, `--regex`, or `--file`; `--target` is required unless `--file` is used (the body file must contain it). `--header` (repeatable, `name:value`) selects which cached variant of the `--url` files to purge and requires at least one `--url`. `--action` defaults to `invalidate`; `--dir` accepts at most 20 entries and `--regex` at most 2.
 
+Purge URLs must start with `http://` or `https://` and are checked client-side before the request is
+sent (exit code 4). Percent-encode any space or non-ASCII character, and encode a literal `%` as
+`%25` — a `%` not followed by two hex digits, a space, or a non-ASCII byte is rejected. `--url`
+(file) entries may not contain `*`; wildcards belong in `--dir`. URLs are limited to 2048 characters.
+When the server rejects a URL anyway, the CLI prints a hint pointing at `%25` and `%20`.
+
 #### Prefetch
 
 ```bash
@@ -476,6 +513,17 @@ cdnpro edge-hostname update <id> --file <path>
 cdnpro edge-hostname replace <id> --file <path>
 cdnpro edge-hostname delete <id> [--skip-usage-check] [--confirm]   # --skip-usage-check sends Check-Usage: no
 ```
+
+The edge hostname's identifier field is `edgeHostname`; the numeric id used by
+`get`/`update`/`delete` is the record id. An edge hostname must end in `qtlcdn.com` or
+`qtlgslb.com` (for example `myedgehostname.qtlgslb.com`). Use the `qtlgslb.com` suffix unless the
+account is allowed to access edge nodes in China and the corresponding property hostname has ICP
+filing, in which case use `qtlcdn.com`.
+
+Deletion is asynchronous: `delete` returns before the record is gone, and the record stays in the
+list with status `deleting` until the API finishes. `--skip-usage-check` sends `Check-Usage: no` and
+deletes even if the hostname is referenced by a property or service; without it the API refuses a
+hostname that is still in use.
 
 ### Hostnames
 

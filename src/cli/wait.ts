@@ -76,7 +76,9 @@ function resolveTerminal(taskType: TaskType, state: TaskPollState): 'success' | 
  * Poll a task until it reaches a terminal state or the timeout is exceeded.
  *
  * In interactive TTY mode (table output): shows an ora spinner with live status text.
- * In non-interactive / JSON mode: emits one NDJSON line per poll plus a final "done" line.
+ * In non-interactive / JSON mode: writes one NDJSON progress line per poll, plus a
+ * final "done" line, to **stderr** — stdout carries only the command's result, so
+ * `-o json` output stays a single valid document.
  *
  * On failure (deployment / validation), the error message includes {@code statusDetails}
  * from the API response.
@@ -133,7 +135,8 @@ export async function waitForTask(
       if (isInteractive) {
         spinner!.succeed(`Task ${label} completed`);
       } else {
-        process.stdout.write(
+        // Progress goes to stderr so it never mixes with the result on stdout.
+        process.stderr.write(
           JSON.stringify({ event: 'done', taskId, data: task }) + '\n',
         );
       }
@@ -154,7 +157,7 @@ export async function waitForTask(
     if (isInteractive) {
       spinner!.text = `Task ${label}: ${sanitizeForTerminal(state.status)}${progressText}`;
     } else {
-      process.stdout.write(
+      process.stderr.write(
         JSON.stringify({
           event: 'poll',
           taskId,

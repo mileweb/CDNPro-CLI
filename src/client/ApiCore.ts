@@ -115,6 +115,28 @@ function withQuery(path: string, query?: Record<string, string | number | boolea
 
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']);
 
+/** Default inactivity timeout for a request, in milliseconds. */
+const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+
+/**
+ * Per-request inactivity timeout. Override with CDNPRO_REQUEST_TIMEOUT_MS for
+ * slow report queries or unusually fast-failing networks; invalid values fall
+ * back to the default rather than disabling the timeout.
+ */
+function requestTimeoutMs(): number {
+  const raw = process.env['CDNPRO_REQUEST_TIMEOUT_MS'];
+  if (raw === undefined || raw.trim() === '') return DEFAULT_REQUEST_TIMEOUT_MS;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return DEFAULT_REQUEST_TIMEOUT_MS;
+  return Math.floor(value);
+}
+
+/** Render milliseconds as "30s" or "12.2s" for error messages. */
+function formatDuration(ms: number): string {
+  const seconds = Math.round(ms / 100) / 10;
+  return Number.isInteger(seconds) ? `${seconds}s` : `${seconds.toFixed(1)}s`;
+}
+
 /** Methods whose requests the server requires to be framed with Content-Length. */
 const FRAMED_METHODS = new Set(['POST', 'PUT', 'PATCH']);
 
@@ -166,8 +188,17 @@ export class ApiCore {
 
     // Proactively remove sockets from the free pool when the server
     // closes an idle keep-alive connection (avoids "socket hang up").
+    //
+    // 'free' fires every time a keep-alive socket is returned to the pool, so
+    // registering the handler unconditionally added one listener per reuse and
+    // tripped MaxListenersExceededWarning after ten responses on one socket
+    // (notably `--all` pagination). Mark the socket so it is registered once.
+    const CLEANUP_FLAG = Symbol.for('cdnpro.freeSocketCleanup');
     const cleanupFreeSockets = (agent: http.Agent) => {
       agent.on('free', (socket) => {
+        const marked = socket as unknown as Record<symbol, boolean>;
+        if (marked[CLEANUP_FLAG] === true) return;
+        marked[CLEANUP_FLAG] = true;
         socket.once('close', () => {
           // Server closed idle socket → destroy it so the
           // agent removes it from the free pool.
@@ -395,8 +426,17 @@ export class ApiCore {
         }
       });
 
-      request.setTimeout(30000, () => {
-        const err: ApiError = new Error('Request timed out after 30 seconds.');
+      const timeoutMs = requestTimeoutMs();
+      request.setTimeout(timeoutMs, () => {
+        // Report the value actually configured and how long the request had
+        // been running: a message hard-coding 30s misled QA when the wait was
+        // shorter (an OS-level connect timeout fires first on some networks).
+        const elapsedMs = Date.now() - stime;
+        const err: ApiError = new Error(
+          `Request timed out after ${formatDuration(elapsedMs)} ` +
+            `(configured request timeout: ${formatDuration(timeoutMs)}; ` +
+            `override with CDNPRO_REQUEST_TIMEOUT_MS)`,
+        );
         err.code = 'ETIMEDOUT';
         err.ctx = ctx as ResponseContext;
         reject(err);

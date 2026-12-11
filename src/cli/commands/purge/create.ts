@@ -5,6 +5,7 @@ import { printCreateSuccess, OutputFormat } from '../../output';
 import { handleError } from '../../errors';
 import { CliError } from '../../errors';
 import { readBodyFile, enrichWithLocationId, checkRequiredOption, validateRequestOrThrow } from '../../util';
+import { validatePurgeUrls } from '../../purge-url';
 import { waitForTask, parseWaitOptions } from '../../wait';
 import { getNamedSpecExample } from '../../../schema/loader';
 import { getExampleBody } from '../../../schema/synthesize';
@@ -71,6 +72,14 @@ export function registerPurgeCreateCommand(parent: Command): void {
       if (opts.file) {
         checkFileConflicts(opts, PURGE_CREATE_OPTIONS);
         body = readBodyFile(opts.file);
+        // The server rejects malformed URLs with a generic 400; check the same
+        // rules locally so a --file body fails with a readable message too.
+        const fields = body as Record<string, unknown>;
+        const asStrings = (v: unknown) =>
+          Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+        validatePurgeUrls(asStrings(fields?.['fileUrls']), 'file', 'fileUrls[]');
+        validatePurgeUrls(asStrings(fields?.['dirUrls']), 'dir', 'dirUrls[]');
+        validatePurgeUrls(asStrings(fields?.['regexPatterns']), 'regex', 'regexPatterns[]');
       } else {
         checkRequiredOption(opts.target, '--target <env>');
 
@@ -84,6 +93,12 @@ export function registerPurgeCreateCommand(parent: Command): void {
             'At least one of --url, --dir, or --regex is required (or use --file)',
           );
         }
+
+        // Catch what the API would reject with "Special letters need to be
+        // encoded" before the request leaves the machine.
+        validatePurgeUrls(urls, 'file', '--url');
+        validatePurgeUrls(dirs, 'dir', '--dir');
+        validatePurgeUrls(regexes, 'regex', '--regex');
 
         if (dirs.length > 20) {
           throw new CliError('VALIDATION', `--dir accepts at most 20 entries, got ${dirs.length}`);
@@ -171,7 +186,23 @@ export function registerPurgeCreateCommand(parent: Command): void {
 
       printCreateSuccess('Purge', 'purgeId', id, fmt);
     } catch (err) {
+      printInvalidPurgeUrlHint(err);
       handleError(err);
     }
   });
+}
+
+/**
+ * The API's InvalidPurgeUrl message is only "Special letters need to be
+ * encoded"; add what to change. Written to stderr so JSON output stays intact.
+ */
+function printInvalidPurgeUrlHint(err: unknown): void {
+  const body = (err as { body?: unknown } | undefined)?.body as Record<string, unknown> | undefined;
+  if (body && body['code'] === 'InvalidPurgeUrl') {
+    process.stderr.write(
+      'Hint: a purge URL was rejected. Special characters must be percent-encoded ' +
+        '(a literal "%" as %25, a space as %20). Check the --url/--dir/--regex values, ' +
+        'or pass the exact cache-key URL in --file.\n',
+    );
+  }
 }

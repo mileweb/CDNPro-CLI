@@ -15,6 +15,7 @@ export const EXIT_CODES = {
   CONFIG_ERROR: 9,
   PRECONDITION_FAILED: 10,
   INCOMPLETE: 11,
+  CONFLICT: 12,
 } as const;
 
 export type ExitCodeKey = keyof typeof EXIT_CODES;
@@ -48,12 +49,14 @@ function isApiError(err: unknown): err is ApiErrorLike {
   );
 }
 
-function httpStatusToCode(status: number | undefined): ExitCodeKey {
+/** Map an HTTP status to the exit-code class. Exported for tests. */
+export function httpStatusToCode(status: number | undefined): ExitCodeKey {
   switch (true) {
     case status === 400: return 'VALIDATION';
     case status === 401: return 'AUTH_ERROR';
     case status === 403: return 'FORBIDDEN';
     case status === 404: return 'NOT_FOUND';
+    case status === 409: return 'CONFLICT';
     case status === 412: return 'PRECONDITION_FAILED';
     case status === 429: return 'RATE_LIMITED';
     case (status ?? 0) >= 500: return 'SERVER_ERROR';
