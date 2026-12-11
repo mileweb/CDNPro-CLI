@@ -54,3 +54,27 @@ export function normalizeHost(input: string): string {
 
   return host;
 }
+
+export interface HostParts {
+  host: string;
+  port?: number;
+}
+
+/**
+ * Split a normalized `host` or `host:port` into the fields ServerInfo takes.
+ * ApiCore hands `host` straight to the socket as the DNS name, so a port left
+ * on it would be looked up as part of the hostname and fail with ENOTFOUND.
+ */
+export function splitHostPort(value: string): HostParts {
+  const match = /^(.*):(\d{1,5})$/.exec(value);
+  if (!match) return { host: value };
+
+  const port = Number(match[2]);
+  if (port < 1 || port > 65535) {
+    throw new CliError(
+      'CONFIG_ERROR',
+      `Invalid port ${match[2]} in API host "${value}": ports must be between 1 and 65535.`,
+    );
+  }
+  return { host: match[1], port };
+}

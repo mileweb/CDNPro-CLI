@@ -3,7 +3,7 @@ import * as readline from 'readline';
 import { ServerInfo } from '../client/ApiCore';
 import { CliError } from './errors';
 import { JsonStore } from './json-store';
-import { normalizeHost } from './host';
+import { normalizeHost, splitHostPort } from './host';
 import { isKeychainAvailable, warnKeychainUnavailable, getSecret, setSecret, deleteSecret } from './keychain';
 
 /** Shape stored in config.json — never contains the secret key. */
@@ -44,6 +44,12 @@ const store = new JsonStore<CdnProConfig>('config', {
   profiles: {},
 });
 
+/** Build ServerInfo from a stored or supplied host, splitting off a `:port`. */
+function serverInfoFrom(rawHost: string, user: string, secretKey: string): ServerInfo {
+  const { host, port } = splitHostPort(normalizeHost(rawHost));
+  return port === undefined ? { host, user, secretKey } : { host, user, secretKey, port };
+}
+
 export async function resolveCredentials(globalOpts: GlobalOptions): Promise<ServerInfo> {
   // 1. Explicit CLI flags (all three required together). A partial set is an
   //    error: silently falling back to a saved profile would run the command
@@ -51,11 +57,7 @@ export async function resolveCredentials(globalOpts: GlobalOptions): Promise<Ser
   //    merging would send the profile's user and signature to an arbitrary host.
   const flagCount = [globalOpts.host, globalOpts.user, globalOpts.secretKey].filter(Boolean).length;
   if (flagCount === 3) {
-    return {
-      host: normalizeHost(globalOpts.host!),
-      user: globalOpts.user!,
-      secretKey: globalOpts.secretKey!,
-    };
+    return serverInfoFrom(globalOpts.host!, globalOpts.user!, globalOpts.secretKey!);
   }
   if (flagCount > 0) {
     throw new CliError(
@@ -72,11 +74,11 @@ export async function resolveCredentials(globalOpts: GlobalOptions): Promise<Ser
   const envCount = ['CDNPRO_HOST', 'CDNPRO_USER', 'CDNPRO_SECRETKEY'].filter((k) => process.env[k]).length;
   if (requestedProfile === undefined) {
     if (envCount === 3) {
-      return {
-        host: normalizeHost(process.env['CDNPRO_HOST']!),
-        user: process.env['CDNPRO_USER']!,
-        secretKey: process.env['CDNPRO_SECRETKEY']!,
-      };
+      return serverInfoFrom(
+        process.env['CDNPRO_HOST']!,
+        process.env['CDNPRO_USER']!,
+        process.env['CDNPRO_SECRETKEY']!,
+      );
     }
     if (envCount > 0) {
       process.stderr.write(
@@ -109,11 +111,7 @@ export async function resolveCredentials(globalOpts: GlobalOptions): Promise<Ser
       );
     }
 
-    return {
-      host: normalizeHost(profile.host),
-      user: profile.user,
-      secretKey,
-    };
+    return serverInfoFrom(profile.host, profile.user, secretKey);
   }
 
   throw new CliError(

@@ -17,8 +17,14 @@ export function purgeUrlProblem(value: string, kind: PurgeUrlKind): string | nul
     return `is ${value.length} characters long; the API allows at most ${MAX_URL_LENGTH}`;
   }
 
-  if (!/^https?:\/\//i.test(value)) {
-    return 'must begin with http:// or https://';
+  // Regex patterns may match either scheme: the API contract allows
+  // http://, https://, and any:// there. File and directory URLs are concrete
+  // URLs and must name a real scheme.
+  const schemeRe = kind === 'regex' ? /^(?:https?|any):\/\//i : /^https?:\/\//i;
+  if (!schemeRe.test(value)) {
+    return kind === 'regex'
+      ? 'must begin with http://, https://, or any://'
+      : 'must begin with http:// or https://';
   }
 
   // UrlValidator rejects anything outside printable ASCII, and the API cannot

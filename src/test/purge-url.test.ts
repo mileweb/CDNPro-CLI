@@ -28,6 +28,12 @@ test('rejects a bare percent, a space, and non-ASCII characters', () => {
   assert.match(purgeUrlProblem('https://example.com/图片.jpg', 'file') ?? '', /percent-encode/);
 });
 
+test('regex patterns may use any:// but file and dir URLs may not', () => {
+  assert.equal(purgeUrlProblem('any://example.com/a\\..*', 'regex'), null);
+  assert.match(purgeUrlProblem('any://example.com/a.jpg', 'file') ?? '', /http:\/\/ or https:\/\//);
+  assert.match(purgeUrlProblem('any://example.com/dir/', 'dir') ?? '', /http:\/\/ or https:\/\//);
+});
+
 test('rejects a URL without an http(s) scheme, or one that is too long', () => {
   assert.match(purgeUrlProblem('example.com/a.jpg', 'file') ?? '', /http:\/\/ or https:\/\//);
   const long = 'https://example.com/' + 'a'.repeat(2048);

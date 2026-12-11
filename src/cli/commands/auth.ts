@@ -131,6 +131,13 @@ export function registerAuthCommands(parent: Command): void {
           }
         }
 
+        // Validate the trimmed values for every source: flags and environment
+        // variables can carry whitespace-only entries, which would otherwise
+        // overwrite a working profile with unusable credentials.
+        if (!user.trim() || !secretKey.trim()) {
+          throw new CliError('CONFIG_ERROR', 'Host, username, and secret key are all required.');
+        }
+
         // Strip a pasted https:// prefix or trailing slash, and reject a value
         // that is not a host at all (e.g. a command typed at the prompt).
         const profile: Profile = {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { normalizeHost } from '../cli/host';
+import { normalizeHost, splitHostPort } from '../cli/host';
 import { CliError } from '../cli/errors';
 
 const isConfigError = (e: unknown) => e instanceof CliError && e.code === 'CONFIG_ERROR';
@@ -25,4 +25,16 @@ test('normalizeHost rejects a value that is not a host', () => {
 
 test('normalizeHost rejects schemes other than http/https', () => {
   assert.throws(() => normalizeHost('ftp://ngapi.cdnetworks.com'), isConfigError);
+});
+
+test('splitHostPort separates a port from the host name', () => {
+  assert.deepEqual(splitHostPort('ngapi.cdnetworks.com'), { host: 'ngapi.cdnetworks.com' });
+  assert.deepEqual(splitHostPort('localhost:8443'), { host: 'localhost', port: 8443 });
+  assert.deepEqual(splitHostPort('127.0.0.1:80'), { host: '127.0.0.1', port: 80 });
+});
+
+test('splitHostPort rejects an out-of-range port', () => {
+  for (const bad of ['host:0', 'host:65536', 'host:99999']) {
+    assert.throws(() => splitHostPort(bad), isConfigError, bad);
+  }
 });

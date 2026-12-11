@@ -479,11 +479,12 @@ cdnpro purge create --target <staging|production> [--url <url>] [--dir <dir>] [-
 
 `purge create` requires at least one of `--url`, `--dir`, `--regex`, or `--file`; `--target` is required unless `--file` is used (the body file must contain it). `--header` (repeatable, `name:value`) selects which cached variant of the `--url` files to purge and requires at least one `--url`. `--action` defaults to `invalidate`; `--dir` accepts at most 20 entries and `--regex` at most 2.
 
-Purge URLs must start with `http://` or `https://` and are checked client-side before the request is
-sent (exit code 4). Percent-encode any space or non-ASCII character, and encode a literal `%` as
-`%25` — a `%` not followed by two hex digits, a space, or a non-ASCII byte is rejected. `--url`
-(file) entries may not contain `*`; wildcards belong in `--dir`. URLs are limited to 2048 characters.
-When the server rejects a URL anyway, the CLI prints a hint pointing at `%25` and `%20`.
+Purge URLs must start with `http://` or `https://` (regex patterns may also use `any://` to match
+either scheme) and are checked client-side before the request is sent (exit code 4). Percent-encode
+any space or non-ASCII character, and encode a literal `%` as `%25` — a `%` not followed by two hex
+digits, a space, or a non-ASCII byte is rejected. `--url` (file) entries may not contain `*`;
+wildcards belong in `--dir`. URLs are limited to 2048 characters. When the server rejects a URL
+anyway, the CLI prints a hint pointing at `%25` and `%20`.
 
 #### Prefetch
 
@@ -521,9 +522,10 @@ account is allowed to access edge nodes in China and the corresponding property 
 filing, in which case use `qtlcdn.com`.
 
 Deletion is asynchronous: `delete` returns before the record is gone, and the record stays in the
-list with status `deleting` until the API finishes. `--skip-usage-check` sends `Check-Usage: no` and
-deletes even if the hostname is referenced by a property or service; without it the API refuses a
-hostname that is still in use.
+list with status `deleting` until the API finishes. By default the API refuses to delete an edge
+hostname that received requests in the past 24 hours — a safeguard for visitors still using it — so
+point DNS elsewhere before deleting. `--skip-usage-check` sends `Check-Usage: no` to bypass that
+recent-traffic check.
 
 ### Hostnames
 

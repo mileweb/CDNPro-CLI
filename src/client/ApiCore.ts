@@ -128,11 +128,14 @@ function requestTimeoutMs(): number {
   if (raw === undefined || raw.trim() === '') return DEFAULT_REQUEST_TIMEOUT_MS;
   const value = Number(raw);
   if (!Number.isFinite(value) || value <= 0) return DEFAULT_REQUEST_TIMEOUT_MS;
-  return Math.floor(value);
+  // setTimeout(0) disables the timeout, so never round down to it. Node's
+  // timers also wrap above 2^31-1 ms.
+  return Math.min(2_147_483_647, Math.max(1, Math.floor(value)));
 }
 
-/** Render milliseconds as "30s" or "12.2s" for error messages. */
+/** Render milliseconds as "30s", "12.2s", or "300ms" for error messages. */
 function formatDuration(ms: number): string {
+  if (ms < 1000) return `${ms}ms`;
   const seconds = Math.round(ms / 100) / 10;
   return Number.isInteger(seconds) ? `${seconds}s` : `${seconds.toFixed(1)}s`;
 }
