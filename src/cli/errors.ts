@@ -1,5 +1,6 @@
 import chalk from 'chalk';
 import { sanitizeForTerminal } from './sanitize';
+import { printUpdateNotice } from './updater';
 import { InvalidArgumentError } from '../client/ApiCore';
 
 export const EXIT_CODES = {
@@ -111,18 +112,29 @@ function printError(payload: {
   }
 }
 
+/**
+ * Exit with a mapped code, showing the cached update notice on the way out.
+ * The notice otherwise lives in commander's `postAction` hook, which never
+ * runs when handleError exits — so a failed command, the one place a version
+ * mismatch most often shows up, would never see it.
+ */
+function exitWithNotice(code: number): never {
+  printUpdateNotice();
+  process.exit(code);
+}
+
 export function handleError(err: unknown): never {
   if (err instanceof CliError) {
     if (!err.silent) {
       printError({ code: err.code, message: err.message, details: err.details });
     }
-    process.exit(EXIT_CODES[err.code]);
+    exitWithNotice(EXIT_CODES[err.code]);
   }
 
   // Bad caller input rejected by the client before any request was made.
   if (err instanceof InvalidArgumentError) {
     printError({ code: 'VALIDATION', message: err.message });
-    process.exit(EXIT_CODES.VALIDATION);
+    exitWithNotice(EXIT_CODES.VALIDATION);
   }
 
   // Socket-level timeouts (including our own 30s request timeout) have no
@@ -133,7 +145,7 @@ export function handleError(err: unknown): never {
       code: 'TIMEOUT',
       message: err instanceof Error ? err.message : String(err),
     });
-    process.exit(EXIT_CODES.TIMEOUT);
+    exitWithNotice(EXIT_CODES.TIMEOUT);
   }
 
   if (isApiError(err)) {
@@ -145,9 +157,9 @@ export function handleError(err: unknown): never {
       httpStatus: status,
       body: (err as ApiErrorLike).body,
     });
-    process.exit(EXIT_CODES[code]);
+    exitWithNotice(EXIT_CODES[code]);
   }
 
   printError({ code: 'ERROR', message: String(err) });
-  process.exit(EXIT_CODES.ERROR);
+  exitWithNotice(EXIT_CODES.ERROR);
 }

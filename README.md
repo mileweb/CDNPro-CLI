@@ -823,7 +823,23 @@ Abridged example output for a time-series report (the request-body `schema` is o
 cdnpro update             # Check for a newer version and install it
 cdnpro update --check     # Check only; exit 1 if an update is available (useful in CI)
 cdnpro update -y, --yes   # Update without a confirmation prompt
+cdnpro update --check -o json   # Machine-readable check for agents and scripts
 ```
+
+`cdnpro update --check -o json` prints one document to stdout and nothing else:
+
+```json
+{
+  "data": {
+    "current": "2.0.0",
+    "latest": "2.1.0",
+    "updateAvailable": true,
+    "installScope": "global"
+  }
+}
+```
+
+Exit status is unchanged by `--output`: `1` when an update is available, `0` when current. Under `npx` there is nothing to compare against, so `latest` is omitted and `installScope` is `npx`.
 
 `cdnpro update` detects how the package was installed and runs the right command automatically:
 
@@ -835,7 +851,7 @@ cdnpro update -y, --yes   # Update without a confirmation prompt
 | `pnpm add cdnpro-cli` (local) | `pnpm add cdnpro-cli@latest` in project root |
 | `npx cdnpro-cli ...` | No update needed — npx always fetches the latest |
 
-When a newer version is available, a one-line notice is printed to stderr after a command completes. The registry check runs in the background at most once per 24 hours in interactive terminals, so the notice usually appears on the next command:
+When a newer version is available, a one-line notice is printed to stderr after a command completes — whether it succeeded or failed, since a version mismatch is often why it failed. The registry check runs in the background at most once per 24 hours in interactive terminals, so the notice usually appears on the next command:
 
 ```
 Notice: cdnpro-cli 2.1.0 is available (you have 2.0.0). Run `cdnpro update` to upgrade.

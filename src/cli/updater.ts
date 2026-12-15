@@ -63,13 +63,25 @@ export { CURRENT_VERSION };
 // Cache: check at most once per 24 hours per install.
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-const notifierStore = new JsonStore<{
+type NotifierCache = {
   lastCheckTime: number;
   latestKnownVersion: string;
-}>('update-notifier', {
-  lastCheckTime: 0,
-  latestKnownVersion: '',
-});
+};
+
+let _notifierStore: JsonStore<NotifierCache> | null = null;
+
+/**
+ * Built on first use rather than at import, so the cache directory is read
+ * from the environment when the first check runs (a test can point it at a
+ * temporary directory before then).
+ */
+function notifierStore(): JsonStore<NotifierCache> {
+  _notifierStore ??= new JsonStore<NotifierCache>('update-notifier', {
+    lastCheckTime: 0,
+    latestKnownVersion: '',
+  });
+  return _notifierStore;
+}
 
 // ---------------------------------------------------------------------------
 // Registry fetch
@@ -372,19 +384,35 @@ export function scheduleUpdateCheck(): void {
   // Only run in interactive sessions — not in piped / agent mode.
   if (!process.stdout.isTTY) return;
 
+  // The cache is best-effort. A corrupt or unreadable file fails the command
+  // otherwise, and rewriting it would silently discard whatever the user or
+  // another tool put there, so leave it alone and skip the check this run.
+  let cached: string;
+  let lastCheck: number;
+  try {
+    cached = notifierStore().get('latestKnownVersion') ?? '';
+    lastCheck = notifierStore().get('lastCheckTime') ?? 0;
+  } catch {
+    return;
+  }
+
   // Use whatever the last successful check discovered.
-  const cached = notifierStore.get('latestKnownVersion') ?? '';
   if (cached && isNewer(CURRENT_VERSION, cached)) {
     _pendingLatest = cached;
   }
 
   const now = Date.now();
-  const lastCheck = notifierStore.get('lastCheckTime') ?? 0;
   if (now - lastCheck < CHECK_INTERVAL_MS) return;
 
   // Stamp *before* the check so an unreachable registry or a missing package
-  // is retried at most once per interval, not on every command.
-  notifierStore.set('lastCheckTime', now);
+  // is retried at most once per interval, not on every command. When the stamp
+  // cannot be written (read-only config directory) skip the check, rather than
+  // spawning a worker on every single command.
+  try {
+    notifierStore().set('lastCheckTime', now);
+  } catch {
+    return;
+  }
 
   // The worker only exists in the compiled build (not under tsx / ts-node).
   const worker = path.join(__dirname, 'update-check-worker.js');
@@ -406,7 +434,7 @@ export function scheduleUpdateCheck(): void {
 export async function runUpdateCheckWorker(): Promise<void> {
   try {
     const latest = await fetchLatestVersion();
-    notifierStore.set('latestKnownVersion', latest);
+    notifierStore().set('latestKnownVersion', latest);
   } catch {
     // Network failure / 404 — ignore; lastCheckTime is already stamped.
   }
@@ -414,12 +442,47 @@ export async function runUpdateCheckWorker(): Promise<void> {
 
 /**
  * Print a one-line upgrade notice to stderr if a newer version was found.
- * Call this at the very end of a successful command execution.
+ * Called at the end of a command, whether it succeeded or failed: a version
+ * mismatch is often the reason a command failed, so the reminder is most
+ * useful there.
  */
 export function printUpdateNotice(): void {
   if (!_pendingLatest) return;
+  // The notice is for a human watching a terminal. It goes to stderr, so
+  // stderr decides: a piped, redirected or agent-captured stream stays clean.
+  if (!process.stderr.isTTY) return;
   process.stderr.write(
     `\nNotice: ${PACKAGE_NAME} ${_pendingLatest} is available (you have ${CURRENT_VERSION}). ` +
       `Run \`cdnpro update\` to upgrade.\n`,
   );
+}
+
+// ---------------------------------------------------------------------------
+// `update --check` result (machine-readable)
+// ---------------------------------------------------------------------------
+
+export interface UpdateCheckResult {
+  current: string;
+  /** Omitted when there is nothing to compare against (an npx run). */
+  latest?: string;
+  updateAvailable: boolean;
+  installScope: InstallScope;
+}
+
+/**
+ * Build the `update --check` payload. `latest` is undefined for an npx run,
+ * which always executes the published version and so has nothing to update.
+ */
+export function buildUpdateCheck(
+  current: string,
+  latest: string | undefined,
+  installScope: InstallScope,
+): UpdateCheckResult {
+  const result: UpdateCheckResult = {
+    current,
+    updateAvailable: latest !== undefined ? isNewer(current, latest) : false,
+    installScope,
+  };
+  if (latest !== undefined) result.latest = latest;
+  return result;
 }
