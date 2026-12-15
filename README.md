@@ -132,8 +132,9 @@ Create/update bodies for certificates, certificate versions, secrets, webhooks, 
 accounts can contain sensitive values (private keys, secret text, API keys, PII). The CLI limits
 incidental exposure, but it cannot hide a payload from a caller running under the same OS account.
 
-- Prefer `--file -` to read the body from stdin, e.g. `cdnpro secret create --file - < secret.json`,
-  so the plaintext need not be written to disk.
+- Prefer `--file -` to read the body from stdin, e.g.
+  `printf '%s' "$SECRET_JSON" | cdnpro secret create --file -`, so the plaintext never has to touch
+  the disk. Feed `SECRET_JSON` from your secret store or CI secret variable.
 - If you use a file, restrict it: `chmod 600 secret.json`. The CLI does not check file
   permissions; securing the file is the caller's responsibility. (Windows ACLs work the same way
   but are not inspected either.)
