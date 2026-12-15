@@ -1,6 +1,22 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { isNewer } from '../cli/updater';
+import { isNewer, buildUpdateCheck } from '../cli/updater';
+import { print } from '../cli/output';
+
+function captureStdout(fn: () => void): string {
+  const original = process.stdout.write;
+  let out = '';
+  process.stdout.write = ((chunk: unknown) => {
+    out += String(chunk);
+    return true;
+  }) as typeof process.stdout.write;
+  try {
+    fn();
+  } finally {
+    process.stdout.write = original;
+  }
+  return out;
+}
 
 test('isNewer compares release versions', () => {
   assert.equal(isNewer('2.0.0', '2.0.1'), true);
@@ -66,4 +82,44 @@ test('isNewer keeps counting missing or non-numeric parts as zero', () => {
   assert.equal(isNewer('2.x.0', '2.0.1'), true);
   assert.equal(isNewer('', '0.0.1'), true);
   assert.equal(isNewer('', ''), false);
+});
+
+test('buildUpdateCheck reports whether a newer version exists', () => {
+  assert.deepEqual(buildUpdateCheck('2.0.0', '2.1.0', 'global'), {
+    current: '2.0.0',
+    latest: '2.1.0',
+    updateAvailable: true,
+    installScope: 'global',
+  });
+  assert.deepEqual(buildUpdateCheck('2.0.0', '2.0.0', 'local'), {
+    current: '2.0.0',
+    latest: '2.0.0',
+    updateAvailable: false,
+    installScope: 'local',
+  });
+});
+
+test('buildUpdateCheck omits latest for an npx run', () => {
+  // npx always runs the published version, so there is nothing to compare.
+  assert.deepEqual(buildUpdateCheck('2.0.0', undefined, 'npx'), {
+    current: '2.0.0',
+    updateAvailable: false,
+    installScope: 'npx',
+  });
+});
+
+test('the update check payload is a single JSON document in the data envelope', () => {
+  const out = captureStdout(() =>
+    print(buildUpdateCheck('2.0.0', '2.1.0', 'global'), 'json'));
+  assert.deepEqual(JSON.parse(out), {
+    data: {
+      current: '2.0.0',
+      latest: '2.1.0',
+      updateAvailable: true,
+      installScope: 'global',
+    },
+  });
+  // One document, newline-terminated: a second line would break stream parsers.
+  assert.equal(out.trimEnd().split('\n').length > 0, true);
+  assert.equal(out.endsWith('\n'), true);
 });

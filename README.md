@@ -132,8 +132,9 @@ Create/update bodies for certificates, certificate versions, secrets, webhooks, 
 accounts can contain sensitive values (private keys, secret text, API keys, PII). The CLI limits
 incidental exposure, but it cannot hide a payload from a caller running under the same OS account.
 
-- Prefer `--file -` to read the body from stdin, e.g. `cdnpro secret create --file - < secret.json`,
-  so the plaintext need not be written to disk.
+- Prefer `--file -` to read the body from stdin, e.g.
+  `printf '%s' "$SECRET_JSON" | cdnpro secret create --file -`, so the plaintext never has to touch
+  the disk. Feed `SECRET_JSON` from your secret store or CI secret variable.
 - If you use a file, restrict it: `chmod 600 secret.json`. The CLI does not check file
   permissions; securing the file is the caller's responsibility. (Windows ACLs work the same way
   but are not inspected either.)
@@ -195,7 +196,9 @@ List responses also include a `meta` object, for example
 the API returns that header, and `admin apicall list` reports `hasMore`.
 
 `cdnpro auth`, `cdnpro update`, and `cdnpro completion` are not API commands: they print human
-text or a script and ignore `--output`.
+text or a script and ignore `--output`. The one exception is `cdnpro update --check`, which
+reports its result as JSON when `-o json` or `-o jsonl` is given; without `--check`, `cdnpro
+update` installs and keeps its human output.
 
 ### Pagination and `--all`
 
@@ -822,7 +825,23 @@ Abridged example output for a time-series report (the request-body `schema` is o
 cdnpro update             # Check for a newer version and install it
 cdnpro update --check     # Check only; exit 1 if an update is available (useful in CI)
 cdnpro update -y, --yes   # Update without a confirmation prompt
+cdnpro update --check -o json   # Machine-readable check for agents and scripts
 ```
+
+`cdnpro update --check -o json` prints one document to stdout and nothing else:
+
+```json
+{
+  "data": {
+    "current": "2.0.0",
+    "latest": "2.1.0",
+    "updateAvailable": true,
+    "installScope": "global"
+  }
+}
+```
+
+Exit status is unchanged by `--output`: `1` when an update is available, `0` when current. Under `npx` there is nothing to compare against, so `latest` is omitted and `installScope` is `npx`. With `-o jsonl` the same fields are emitted as one bare object on a single line, matching how other commands emit single-result `jsonl` output.
 
 `cdnpro update` detects how the package was installed and runs the right command automatically:
 
@@ -834,7 +853,7 @@ cdnpro update -y, --yes   # Update without a confirmation prompt
 | `pnpm add cdnpro-cli` (local) | `pnpm add cdnpro-cli@latest` in project root |
 | `npx cdnpro-cli ...` | No update needed — npx always fetches the latest |
 
-When a newer version is available, a one-line notice is printed to stderr after a command completes. The registry check runs in the background at most once per 24 hours in interactive terminals, so the notice usually appears on the next command:
+When a newer version is available, a one-line notice is printed to stderr after a command completes — whether it succeeded or failed, since a version mismatch is often why it failed. The registry check runs in the background at most once per 24 hours in interactive terminals, so the notice usually appears on the next command:
 
 ```
 Notice: cdnpro-cli 2.1.0 is available (you have 2.0.0). Run `cdnpro update` to upgrade.
