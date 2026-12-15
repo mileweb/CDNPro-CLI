@@ -196,7 +196,9 @@ List responses also include a `meta` object, for example
 the API returns that header, and `admin apicall list` reports `hasMore`.
 
 `cdnpro auth`, `cdnpro update`, and `cdnpro completion` are not API commands: they print human
-text or a script and ignore `--output`.
+text or a script and ignore `--output`. The one exception is `cdnpro update --check`, which
+reports its result as JSON when `-o json` or `-o jsonl` is given; without `--check`, `cdnpro
+update` installs and keeps its human output.
 
 ### Pagination and `--all`
 

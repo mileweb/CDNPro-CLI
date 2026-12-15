@@ -147,13 +147,24 @@ test('an unwritable update cache does not fail the command', {
   skip: process.platform === 'win32' || process.getuid?.() === 0,
 }, () => {
   writeCache({ lastCheckTime: 0, latestKnownVersion: '' });
+  const before = fs.readFileSync(cacheFile, 'utf8');
   const restore = setTty({ stdout: true });
   const dir = path.dirname(cacheFile);
+  // The directory alone is not enough: JsonStore falls back to writing the
+  // file in place when the temporary file cannot be created, so the file has
+  // to be read-only as well for the write to fail.
+  fs.chmodSync(cacheFile, 0o400);
   fs.chmodSync(dir, 0o500);
   try {
     assert.doesNotThrow(() => scheduleUpdateCheck());
+    assert.equal(
+      fs.readFileSync(cacheFile, 'utf8'),
+      before,
+      'an unwritable cache is left unchanged',
+    );
   } finally {
     fs.chmodSync(dir, 0o700);
+    fs.chmodSync(cacheFile, 0o600);
     restore();
   }
 });

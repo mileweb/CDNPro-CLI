@@ -20,10 +20,11 @@ export function registerUpdateCommand(parent: Command): void {
     .option('--check', 'Only check if an update is available; do not install')
     .option('-y, --yes', 'Skip confirmation prompt')
     .action(async (opts: { check?: boolean; yes?: boolean }, cmdObj: Command) => {
-      // --output json|jsonl makes this a reporting command: one JSON document
-      // on stdout and nothing else, so an agent can decide for itself.
+      // --output json|jsonl turns `--check` into a reporting command: one JSON
+      // document on stdout and nothing else. The install path keeps its human
+      // output, since prompting and the package manager both write to stdout.
       const format = cmdObj.optsWithGlobals<{ output?: OutputFormat }>().output;
-      const asJson = format === 'json' || format === 'jsonl';
+      const asJson = opts.check === true && (format === 'json' || format === 'jsonl');
 
       // 1. Detect install scope first — fail fast for npx
       const installInfo = detectInstallInfo();
