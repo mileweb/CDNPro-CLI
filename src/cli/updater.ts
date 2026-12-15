@@ -387,11 +387,22 @@ export function scheduleUpdateCheck(): void {
   // The cache is best-effort. A corrupt or unreadable file fails the command
   // otherwise, and rewriting it would silently discard whatever the user or
   // another tool put there, so leave it alone and skip the check this run.
+  // JsonStore does not check value types, so a syntactically valid cache with
+  // the wrong shape would otherwise reach isNewer and throw there.
   let cached: string;
   let lastCheck: number;
   try {
-    cached = notifierStore().get('latestKnownVersion') ?? '';
-    lastCheck = notifierStore().get('lastCheckTime') ?? 0;
+    const cachedValue: unknown = notifierStore().get('latestKnownVersion');
+    const lastCheckValue: unknown = notifierStore().get('lastCheckTime');
+    if (
+      typeof cachedValue !== 'string' ||
+      typeof lastCheckValue !== 'number' ||
+      !Number.isFinite(lastCheckValue)
+    ) {
+      return;
+    }
+    cached = cachedValue;
+    lastCheck = lastCheckValue;
   } catch {
     return;
   }

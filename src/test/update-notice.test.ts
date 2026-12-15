@@ -8,10 +8,14 @@ import { scheduleUpdateCheck } from '../cli/updater';
 import { handleError, CliError, EXIT_CODES } from '../cli/errors';
 
 // Point the update cache at a throwaway directory. The store is built on first
-// use, so setting the environment at import time is enough.
+// use, so setting the environment at import time is enough. HOME and
+// USERPROFILE cover the platforms where configDirectory() resolves the home
+// directory itself (macOS) instead of reading a variable we set.
 const cacheRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'cdnpro-notifier-'));
 process.env.APPDATA = cacheRoot;
 process.env.XDG_CONFIG_HOME = cacheRoot;
+process.env.HOME = cacheRoot;
+process.env.USERPROFILE = cacheRoot;
 const cacheFile = path.join(configDirectory(), 'update-notifier.json');
 fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
 
@@ -75,6 +79,18 @@ test('a corrupt update cache does not fail the command', () => {
   }
   // The damaged file is left alone rather than silently replaced.
   assert.equal(fs.readFileSync(cacheFile, 'utf8'), '{ this is not json');
+});
+
+test('a cache with the wrong value types does not fail the command', () => {
+  // Valid JSON, wrong shape. JsonStore does not validate types, so these
+  // values reach isNewer unless the caller checks them first.
+  writeCache({ latestKnownVersion: 99, lastCheckTime: 0 });
+  const restore = setTty({ stdout: true, stderr: true });
+  try {
+    assert.doesNotThrow(() => scheduleUpdateCheck());
+  } finally {
+    restore();
+  }
 });
 
 test('no notice is printed when no newer version is known', () => {

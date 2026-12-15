@@ -839,7 +839,7 @@ cdnpro update --check -o json   # Machine-readable check for agents and scripts
 }
 ```
 
-Exit status is unchanged by `--output`: `1` when an update is available, `0` when current. Under `npx` there is nothing to compare against, so `latest` is omitted and `installScope` is `npx`.
+Exit status is unchanged by `--output`: `1` when an update is available, `0` when current. Under `npx` there is nothing to compare against, so `latest` is omitted and `installScope` is `npx`. With `-o jsonl` the same fields are emitted as one bare object on a single line, matching how other commands emit single-result `jsonl` output.
 
 `cdnpro update` detects how the package was installed and runs the right command automatically:
 
