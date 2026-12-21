@@ -66,6 +66,10 @@ registerAllCommands(program);
 
 // Unknown commands
 program.on('command:*', (operands: string[]) => {
+  // This event fires before any preAction hook, so --output has not been
+  // recorded yet; read it from argv so an explicit format (`-o json` in a
+  // terminal, `-o table` when piped) is honored for this error too.
+  setErrorOutput(outputOptionFromArgv(process.argv.slice(2)));
   handleError(
     new CliError(
       'ERROR',
@@ -81,5 +85,7 @@ program.parseAsync(process.argv).catch((err: unknown) => {
       output: outputOptionFromArgv(process.argv.slice(2)),
     });
   }
+  // Errors raised before any preAction hook have no recorded --output either.
+  setErrorOutput(outputOptionFromArgv(process.argv.slice(2)));
   handleError(err);
 });

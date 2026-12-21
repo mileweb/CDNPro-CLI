@@ -15,6 +15,26 @@ function run(...args: string[]): { code: number | null; stdout: string; stderr: 
   return { code: res.status, stdout: res.stdout ?? '', stderr: res.stderr ?? '' };
 }
 
+/**
+ * Run the CLI with stdout/stderr pretending to be a TTY. Node's `-e` treats
+ * the first argument as a script path, so the CLI's argv is passed through an
+ * environment variable instead.
+ */
+function runWithTty(...args: string[]): { code: number | null; stdout: string; stderr: string } {
+  const script = [
+    "Object.defineProperty(process.stdout, 'isTTY', { value: true });",
+    "Object.defineProperty(process.stderr, 'isTTY', { value: true });",
+    "process.argv = ['node', 'cdnpro', ...JSON.parse(process.env.CDNPRO_TEST_ARGS || '[]')];",
+    `require(${JSON.stringify(main)});`,
+  ].join('\n');
+  const res = spawnSync(process.execPath, ['-e', script], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, CDNPRO_TEST_ARGS: JSON.stringify(args), FORCE_COLOR: '0' },
+  });
+  return { code: res.status, stdout: res.stdout ?? '', stderr: res.stderr ?? '' };
+}
+
 test('non-TTY: unknown option exits 4 with a JSON envelope and nothing on stderr', () => {
   const res = run('property', 'list', '--bogus');
   assert.equal(res.code, 4);
@@ -203,4 +223,23 @@ test('update commands still accept --example without the positional argument', (
   const res = run('property', 'update', '--example');
   assert.equal(res.code, 0);
   assert.equal(typeof JSON.parse(res.stdout).name, 'string');
+});
+
+test('unknown top-level command honors an explicit --output format', () => {
+  // Explicit -o table when piped: human error on stderr, nothing on stdout.
+  const pipedTable = run('-o', 'table', 'bogus');
+  assert.equal(pipedTable.code, 1);
+  assert.equal(pipedTable.stdout, '');
+  assert.match(pipedTable.stderr, /Unknown command: bogus/);
+
+  // Explicit -o json in a terminal: JSON envelope on stdout, nothing on stderr.
+  const ttyJson = runWithTty('-o', 'json', 'bogus');
+  assert.equal(ttyJson.code, 1);
+  assert.equal(ttyJson.stderr, '');
+  assert.deepEqual(JSON.parse(ttyJson.stdout), {
+    error: {
+      code: 'ERROR',
+      message: 'Unknown command: bogus. Run `cdnpro --help` to see available commands.',
+    },
+  });
 });
