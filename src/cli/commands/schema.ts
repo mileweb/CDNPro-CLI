@@ -7,6 +7,8 @@ import {
   getRequestHeaders,
 } from '../../schema/loader';
 import { getMappings, flagToCliFlag, OptionMapping } from '../option-map';
+import { printJson, printJsonl, stringifyJson, OutputFormat } from '../output';
+import { CliError, handleError } from '../errors';
 
 type Direction = 'request' | 'response' | 'both';
 
@@ -49,92 +51,115 @@ export function registerSchemaCommand(parent: Command): void {
       'What to show: request | response | both [default: both]',
       'both',
     )
-    .action((resource: string | undefined, operation: string | undefined, opts: { direction: string }) => {
-      // No resource provided — show full syntax and resource list. This is a
-      // listing, not a usage error: stdout and exit 0 so `cdnpro schema | grep`
-      // and `< /dev/null` checks work like any other read command.
-      if (!resource) {
-        process.stdout.write(
-          `${SYNTAX}\n\nAvailable resources and operations:\n${formatAvailableResources()}\n`,
-        );
-        return;
+    .action((
+      resource: string | undefined,
+      operation: string | undefined,
+      opts: { direction: string },
+      cmdObj: Command,
+    ) => {
+      try {
+        const format = cmdObj.optsWithGlobals<{ output?: OutputFormat }>().output;
+        emitSchema(resource, operation, opts.direction, format);
+      } catch (err) {
+        handleError(err);
       }
+    });
+}
 
-      // Resource provided but no operation
-      if (!operation) {
-        const ops = getOperationsForResource(resource);
-        if (ops.length === 0) {
-          process.stderr.write(
-            `Unknown resource: '${resource}'\n\n${SYNTAX}\n\nAvailable resources:\n${getUniqueResources().map(r => `  ${r}`).join('\n')}\n`,
-          );
-          process.exit(1);
-        }
-        process.stdout.write(
-          `Missing operation for resource '${resource}'.\n\n${SYNTAX}\n\nAvailable operations for '${resource}':\n${ops.map(op => `  cdnpro schema ${resource} ${op}`).join('\n')}\n`,
-        );
-        return;
-      }
+function emitSchema(
+  resource: string | undefined,
+  operation: string | undefined,
+  directionValue: string,
+  format: OutputFormat | undefined,
+): void {
+  // No resource provided — a listing, not a usage error: exit 0. Plain text by
+  // default; `-o json` / `-o jsonl` emit the machine-readable form.
+  if (!resource) {
+    const resources = getUniqueResources().map(r => ({
+      resource: r,
+      operations: getOperationsForResource(r),
+    }));
+    if (format === 'json') return printJson(resources);
+    if (format === 'jsonl') return printJsonl(resources);
+    process.stdout.write(
+      `${SYNTAX}\n\nAvailable resources and operations:\n${formatAvailableResources()}\n`,
+    );
+    return;
+  }
 
-      // Validate --direction
-      if (!VALID_DIRECTIONS.includes(opts.direction as Direction)) {
-        process.stderr.write(
-          `Invalid --direction value: '${opts.direction}'\n\n${SYNTAX}\n\nValid --direction values: ${VALID_DIRECTIONS.join(' | ')}\n`,
-        );
-        process.exit(1);
-      }
+  // Resource provided but no operation — also a listing with exit 0.
+  if (!operation) {
+    const ops = getOperationsForResource(resource);
+    if (ops.length === 0) {
+      throw new CliError('ERROR', `Unknown resource: '${resource}'`, {
+        hint: 'Run `cdnpro schema` to list available resources',
+        availableResources: getUniqueResources(),
+      });
+    }
+    if (format === 'json') return printJson({ resource, operations: ops });
+    if (format === 'jsonl') return printJsonl({ resource, operations: ops });
+    process.stdout.write(
+      `Missing operation for resource '${resource}'.\n\n${SYNTAX}\n\nAvailable operations for '${resource}':\n${ops.map(op => `  cdnpro schema ${resource} ${op}`).join('\n')}\n`,
+    );
+    return;
+  }
 
-      const entry = lookupOperation(resource, operation);
-      if (!entry) {
-        const ops = getOperationsForResource(resource);
-        if (ops.length === 0) {
-          process.stderr.write(
-            `Unknown resource: '${resource}'\n\n${SYNTAX}\n\nAvailable resources:\n${getUniqueResources().map(r => `  ${r}`).join('\n')}\n`,
-          );
-        } else {
-          process.stderr.write(
-            `Unknown operation '${operation}' for resource '${resource}'.\n\n${SYNTAX}\n\nAvailable operations for '${resource}':\n${ops.map(op => `  cdnpro schema ${resource} ${op}`).join('\n')}\n`,
-          );
-        }
-        process.exit(1);
-      }
+  // Validate --direction
+  if (!VALID_DIRECTIONS.includes(directionValue as Direction)) {
+    throw new CliError('VALIDATION', `Invalid --direction value: '${directionValue}'`, {
+      cliFlag: '--direction',
+      allowedValues: VALID_DIRECTIONS,
+    });
+  }
 
-      const { method, path } = entry;
-      const direction = opts.direction as Direction;
+  const entry = lookupOperation(resource, operation);
+  if (!entry) {
+    const ops = getOperationsForResource(resource);
+    if (ops.length === 0) {
+      throw new CliError('ERROR', `Unknown resource: '${resource}'`, {
+        hint: 'Run `cdnpro schema` to list available resources',
+        availableResources: getUniqueResources(),
+      });
+    }
+    throw new CliError('ERROR', `Unknown operation '${operation}' for resource '${resource}'`, {
+      hint: `Run \`cdnpro schema ${resource}\` to list available operations`,
+      availableOperations: ops,
+    });
+  }
 
-      // Look up the operation summary from the spec for the "operation" field
-      const operationId = getOperationId(path, method);
+  const { method, path } = entry;
+  const direction = directionValue as Direction;
 
-      if (direction === 'response') {
-        const { schema: responseSchema, httpStatus } = getResponseSchema(path, method);
-        const output = {
-          operation: operationId,
-          method: method.toUpperCase(),
-          path,
-          direction: 'response',
-          httpStatus,
-          schema: responseSchema,
-        };
-        process.stdout.write(JSON.stringify(output, null, 2) + '\n');
-        return;
-      }
+  // Look up the operation summary from the spec for the "operation" field
+  const operationId = getOperationId(path, method);
 
-      const requestObj = buildRequestObject(path, method, resource, operation);
+  let output: Record<string, unknown>;
 
-      if (direction === 'request') {
-        const output = {
-          operation: operationId,
-          method: method.toUpperCase(),
-          path,
-          direction: 'request',
-          ...requestObj,
-        };
-        process.stdout.write(JSON.stringify(output, null, 2) + '\n');
-        return;
-      }
+  if (direction === 'response') {
+    const { schema: responseSchema, httpStatus } = getResponseSchema(path, method);
+    output = {
+      operation: operationId,
+      method: method.toUpperCase(),
+      path,
+      direction: 'response',
+      httpStatus,
+      schema: responseSchema,
+    };
+  } else {
+    const requestObj = buildRequestObject(path, method, resource, operation);
 
+    if (direction === 'request') {
+      output = {
+        operation: operationId,
+        method: method.toUpperCase(),
+        path,
+        direction: 'request',
+        ...requestObj,
+      };
+    } else {
       // direction === 'both'
       const { schema: responseSchema, httpStatus } = getResponseSchema(path, method);
-      const output = {
+      output = {
         operation: operationId,
         method: method.toUpperCase(),
         path,
@@ -145,8 +170,16 @@ export function registerSchemaCommand(parent: Command): void {
           schema: responseSchema,
         },
       };
-      process.stdout.write(JSON.stringify(output, null, 2) + '\n');
-    });
+    }
+  }
+
+  // A resolved schema is always JSON. `-o jsonl` prints the bare compact
+  // object; otherwise the serializer picks pretty (TTY) or compact (piped).
+  if (format === 'jsonl') {
+    printJsonl(output);
+    return;
+  }
+  process.stdout.write(stringifyJson(output) + '\n');
 }
 
 function buildRequestObject(

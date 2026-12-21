@@ -191,6 +191,10 @@ to stdout for `--output json`/`jsonl` and whenever stdout is not a terminal; wit
 — or a TTY and no explicit `--output` — they print a human message to stderr and leave stdout
 empty.
 
+JSON output is indented when stdout is an interactive terminal and compact (single-line) when
+stdout is piped, redirected or captured by an agent. `jsonl` is always compact, one object per
+line. Large documents such as `cdnpro schema` output shrink by roughly a quarter when piped.
+
 List responses also include a `meta` object, for example
 `{"data": [...], "meta": {"total": 42, "limit": 10, "offset": 0}}`. `lastModified` is present when
 the API returns that header, and `admin apicall list` reports `hasMore`.
@@ -235,15 +239,18 @@ Paginated list commands accept `--limit <n>` and `--offset <n>`. The reference-d
 
 Errors exit with a code identifying the failure class. With `json`/`jsonl` output the error is also
 written to stdout as `{"error": {"code": ..., "message": ...}}`; with table/TTY output it goes to
-stderr.
+stderr. Argument-parsing errors (unknown option, missing required argument, unknown command) and
+`cdnpro schema` errors use the same envelope when stdout is not a terminal — for example
+`{"error":{"code":"VALIDATION","message":"missing required argument 'id'"}}` — so a script never
+has to parse plain text out of stderr. In a terminal they print as `Error [CODE]: message`.
 
 | Code | Meaning |
 |---|---|
 | 0 | Success |
-| 1 | General error, task failure, or aborted confirmation |
+| 1 | General error, task failure, aborted confirmation, or unknown command |
 | 2 | Authentication error (HTTP 401) |
 | 3 | Not found (HTTP 404) |
-| 4 | Validation error (bad flag value or request body) |
+| 4 | Validation error (bad flag value, unknown option, missing argument, or request body) |
 | 5 | Forbidden (HTTP 403) |
 | 6 | Rate limited (HTTP 429) |
 | 7 | Server error (HTTP 5xx) |
@@ -818,6 +825,22 @@ Abridged example output for a time-series report (the request-body `schema` is o
 ```
 
 **Direction flag:** `--direction request|response|both` controls which side of the interface is returned (default: `both`).
+
+**Listings:** `cdnpro schema` (all resources and operations) and `cdnpro schema <resource>`
+(operations for one resource) are listings. They print plain text and exit 0 by default; pass
+`-o json` or `-o jsonl` for a structured form:
+
+```bash
+cdnpro schema -o json               # {"data":[{"resource":"property","operations":[...]}, ...]}
+cdnpro schema property -o json      # {"data":{"resource":"property","operations":[...]}}
+cdnpro schema -o jsonl              # one {"resource":...,"operations":[...]} object per line
+cdnpro schema property -o jsonl     # one {"resource":"property","operations":[...]} object
+```
+
+A resolved operation (`cdnpro schema <resource> <operation>`) always prints JSON — indented on a
+terminal, compact single-line when piped; `-o jsonl` prints the bare compact object. An unknown
+resource or operation exits 1 and an invalid `--direction` exits 4, both with the standard error
+envelope when stdout is not a terminal.
 
 ### Updating
 
