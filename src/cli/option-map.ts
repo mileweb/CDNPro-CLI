@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { CliError, outputsHumanErrors } from './errors';
+import { stringifyJson } from './output';
 import { lookupOperation } from '../schema/query';
 import { getParameterEnum, getParameterFormat } from '../schema/loader';
 import { isRfc3339DateTime } from '../schema/date-time';
@@ -312,7 +313,7 @@ function emitOptionViolations(
         hint,
       },
     };
-    process.stdout.write(JSON.stringify(envelope, null, 2) + '\n');
+    process.stdout.write(stringifyJson(envelope) + '\n');
   }
 
   throw new CliError('VALIDATION', message, undefined, true);

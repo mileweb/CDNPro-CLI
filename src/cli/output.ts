@@ -23,13 +23,24 @@ export function print(
 }
 
 /**
+ * Serialize a JSON value for machine output. Indented when stdout is an
+ * interactive terminal (for a person reading it); compact single-line JSON
+ * when stdout is piped, redirected or captured by an agent, where whitespace
+ * only costs bytes and tokens. Large schema documents shrink by roughly a
+ * quarter this way.
+ */
+export function stringifyJson(value: unknown): string {
+  return JSON.stringify(value, null, process.stdout.isTTY ? 2 : undefined);
+}
+
+/**
  * Emit a single JSON envelope:
  * { "data": [...], "meta": { "total": N, "limit": N, "offset": N } }
  * or { "data": {...} } for single objects.
  */
 export function printJson(data: unknown, meta?: Record<string, unknown>): void {
   const envelope = wrapEnvelope(data, meta);
-  process.stdout.write(JSON.stringify(envelope, null, 2) + '\n');
+  process.stdout.write(stringifyJson(envelope) + '\n');
 }
 
 /**

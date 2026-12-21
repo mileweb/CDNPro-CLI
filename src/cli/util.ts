@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as readline from 'readline';
 import { CliError, outputsHumanErrors } from './errors';
+import { stringifyJson } from './output';
 import { OptionMapping, flagForBodyPath } from './option-map';
 import { validateBody, ValidationResult } from '../schema/validate';
 import { toHttpDate } from '../schema/date-time';
@@ -77,7 +78,7 @@ export function emitValidationError(
         hint: `Run \`${hint}\` to see a valid body template`,
       },
     };
-    process.stdout.write(JSON.stringify(envelope, null, 2) + '\n');
+    process.stdout.write(stringifyJson(envelope) + '\n');
   }
 
   throw new CliError('VALIDATION', 'Invalid request body', undefined, true);

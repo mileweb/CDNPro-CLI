@@ -31,6 +31,7 @@ import { registerAdminCommands } from './commands/admin/index';
 import { registerSchemaCommand } from './commands/schema';
 import { registerCompletionCommand } from './commands/completion';
 import { registerUpdateCommand } from './commands/update';
+import { showExampleOnlyOptionalArgumentsAsRequired } from './help';
 
 /** Register every command group. Kept separate from main so tests can
  *  populate the option-mapping registry without parsing argv. */
@@ -67,4 +68,7 @@ export function registerAllCommands(program: Command): void {
   registerSchemaCommand(program);
   registerCompletionCommand(program);
   registerUpdateCommand(program);
+
+  // Must run last: it walks every command registered above.
+  showExampleOnlyOptionalArgumentsAsRequired(program);
 }
