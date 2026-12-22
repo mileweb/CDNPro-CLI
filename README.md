@@ -199,10 +199,10 @@ List responses also include a `meta` object, for example
 `{"data": [...], "meta": {"total": 42, "limit": 10, "offset": 0}}`. `lastModified` is present when
 the API returns that header, and `admin apicall list` reports `hasMore`.
 
-`cdnpro auth`, `cdnpro update`, and `cdnpro completion` are not API commands: they print human
-text or a script and ignore `--output`. The one exception is `cdnpro update --check`, which
-reports its result as JSON when `-o json` or `-o jsonl` is given; without `--check`, `cdnpro
-update` installs and keeps its human output.
+`cdnpro auth`, `cdnpro update` (the install path), and `cdnpro completion` are not API commands:
+they print human text or a script and ignore `--output`. The exception is `cdnpro update --check`:
+it reports its result as JSON when `-o json`/`-o jsonl` is given or when stdout is not a terminal
+(like every other command), and as human text on a terminal or with `-o table`.
 
 ### Pagination and `--all`
 
@@ -276,6 +276,8 @@ has to parse plain text out of stderr. In a terminal they print as `Error [CODE]
 - **`--file` is exclusive.** `--file` supplies the whole request body. Combining it with flags that
   build body content (for example `purge create --file p.json --url ...`) is an error (exit code 4)
   instead of silently ignoring one of them. Flags that map to query parameters or headers still apply.
+  A leading UTF-8 BOM (as written by Notepad and PowerShell 5.1 `Set-Content -Encoding UTF8`) is
+  ignored before the JSON is parsed.
 - **`--example` on create/update commands.** Most create/update commands accept `--example` to print
   a schema-based request body and exit, including secrets, webhooks, log configs, log aggregation
   points, annotations, API permissions, and admin resources.
@@ -320,7 +322,7 @@ cdnpro cert create --name <name> [--file <path>] [--example]
                    --cert <file> --key <file> [--ca <file>] [--comments <text>]
                    # Self-signed mode:
                    --self-signed <RSA2048|ECC256> --common-name <cn>
-                     [--san <hostname>...] [--country <CC>] [--state <state>]
+                     --san <hostname>... [--country <CC>] [--state <state>]
                      [--city <city>] [--company <org>] [--department <ou>]
                      [--email <email>] [--comments <text>]
                    # CA-only mode:
@@ -341,7 +343,7 @@ cdnpro cert download-csr <id> [--dcv <provider>] [--out <file>]   # prints to st
 | Mode | Trigger flags | Description |
 |---|---|---|
 | **Upload** | `--cert <file>` + `--key <file>` | Upload a PEM certificate and private key. The private key is encrypted client-side (AES-128-CBC with HMAC-SHA256 key derivation) before transmission. Use `--ca <file>` to include the CA chain. |
-| **Self-signed** | `--self-signed <RSA2048\|ECC256>` | Have the server generate the certificate and private key. Requires `--common-name`. Repeatable `--san` for Subject Alternative Names. Optional subject fields: `--country`, `--state`, `--city`, `--company`, `--department`, `--email`. |
+| **Self-signed** | `--self-signed <RSA2048\|ECC256>` | Have the server generate the certificate and private key. Requires `--common-name` and at least one `--san` (repeatable) for Subject Alternative Names; the API rejects an empty SAN list. Optional subject fields: `--country`, `--state`, `--city`, `--company`, `--department`, `--email`. |
 | **CA-only** | `--ca-only --ca <file>` | Register a CA certificate without a leaf certificate or private key. |
 | **File** | `--file <path>` | Provide the full JSON request body. Use `--example` to print a schema-based example body and exit. If `newVersion.privateKey` is a plaintext PEM key, it is encrypted before upload the same way as upload mode. |
 
@@ -366,7 +368,7 @@ through unchanged. The key must be the one that matches the certificate.
 |---|---|
 | `--self-signed <alg>` | Algorithm: `RSA2048` or `ECC256` (required) |
 | `--common-name <cn>` | Common Name for the certificate (required) |
-| `--san <hostname>` | Subject Alternative Name (repeatable) |
+| `--san <hostname>` | Subject Alternative Name (repeatable; at least one required) |
 | `--country <CC>` | 2-letter ISO-3166 country code |
 | `--state <state>` | State or province |
 | `--city <city>` | Locality / city |
@@ -449,7 +451,7 @@ cdnpro deploy create (--target <staging|production>
 | `--timeout <seconds>` | Max wait time (default: 600) |
 | `--poll-interval <seconds>` | Poll frequency in seconds (default: 30) |
 
-The `--wait` flag shows a spinner in a TTY and NDJSON progress lines on stderr when piped; stdout is reserved for the final result, so `-o json` still emits exactly one JSON document. `--timeout` and `--poll-interval` must be positive integers and are validated before the request is sent. Polling carries `--on-behalf-of`, makes a final poll at the deadline, and tolerates a few transient errors (429, 5xx, dropped connections) while the task keeps running. If the server returns no resource ID for a created resource, the command exits 1 instead of printing an empty ID.
+The `--wait` flag shows a spinner in a TTY and NDJSON progress lines on stderr when piped; stdout is reserved for the final result, so `-o json` always emits exactly one JSON document. In machine output the create envelope is written to stdout only after the wait succeeds; on a timeout or task failure stdout carries just the error envelope (the task ID is in the message and, on timeout, in `error.details.taskId`). `--timeout` and `--poll-interval` must be positive integers and are validated before the request is sent. Polling carries `--on-behalf-of`, makes a final poll at the deadline, and tolerates a few transient errors (429, 5xx, dropped connections) while the task keeps running. If the server returns no resource ID for a created resource, the command exits 1 instead of printing an empty ID.
 
 ### Validation
 
@@ -851,7 +853,9 @@ cdnpro update -y, --yes   # Update without a confirmation prompt
 cdnpro update --check -o json   # Machine-readable check for agents and scripts
 ```
 
-`cdnpro update --check -o json` prints one document to stdout and nothing else:
+`cdnpro update --check` prints one document to stdout and nothing else when stdout is not a
+terminal or when `-o json`/`-o jsonl` is given; on a terminal without `--output` it prints a
+human summary, and `-o table` forces that. The JSON form is:
 
 ```json
 {
@@ -936,6 +940,26 @@ while (result.status !== 'succeeded' && result.status !== 'failed') {
 ```
 
 Path IDs you pass to the client are URL-encoded, and empty values and `.`/`..` are rejected.
+
+Failed API requests reject with an `ApiError`, exported from the package:
+
+```typescript
+import { CDNProClient, ApiError } from 'cdnpro-cli';
+
+try {
+  await client.properties.list();
+} catch (err) {
+  if (err instanceof ApiError) {
+    console.error(err.code, err.httpStatus, err.body); // e.g. 'AUTH_ERROR', 401, { ... }
+  }
+}
+```
+
+`ApiError` carries `code` (the same class names as the CLI exit codes — `AUTH_ERROR`,
+`NOT_FOUND`, `VALIDATION`, `FORBIDDEN`, `RATE_LIMITED`, `SERVER_ERROR`, `CONFLICT`,
+`PRECONDITION_FAILED`, or `ERROR`), `httpStatus`, `body` (the parsed API error body), and `ctx`
+(response timing and headers). Network failures reject with the underlying Node error
+(`code: 'ETIMEDOUT'`, etc.) with `ctx` attached.
 
 ## OpenAPI Spec (`openapi.json`)
 

@@ -20,8 +20,12 @@ export function readBodyFile(filePath: string): unknown {
     throw new CliError('ERROR', `Cannot read "${filePath}": ${(e as Error).message}`);
   }
 
+  // Files saved by Notepad or PowerShell 5.1 `Set-Content -Encoding UTF8` start
+  // with a UTF-8 BOM, which JSON.parse rejects.
+  const text = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
+
   try {
-    return JSON.parse(raw);
+    return JSON.parse(text);
   } catch (e) {
     throw new CliError('VALIDATION', `"${filePath}" is not valid JSON: ${(e as Error).message}`);
   }

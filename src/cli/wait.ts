@@ -172,7 +172,13 @@ export async function waitForTask(
   }
 
   if (spinner) spinner.fail(`Task ${label} timed out after ${opts.timeout}s`);
-  throw new CliError('TIMEOUT', `Task ${taskId} did not complete within ${opts.timeout}s`);
+  // Keep the task ID machine-readable: the create call succeeded and the task
+  // keeps running server-side, so a caller can poll it later.
+  throw new CliError(
+    'TIMEOUT',
+    `Task ${taskId} did not complete within ${opts.timeout}s`,
+    { taskId },
+  );
 }
 
 /** Give up after this many polling failures in a row. */

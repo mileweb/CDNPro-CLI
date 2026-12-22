@@ -1,7 +1,7 @@
 import { Command } from 'commander';
 import { resolveCredentials, GlobalOptions } from '../../config';
 import { CDNProClient } from '../../../client/CDNProClient';
-import { printCreateSuccess, OutputFormat } from '../../output';
+import { printCreateSuccess, isHumanOutput, OutputFormat } from '../../output';
 import { handleError } from '../../errors';
 import { CliError } from '../../errors';
 import { readBodyFile, enrichWithLocationId, checkRequiredOption, validateRequestOrThrow } from '../../util';
@@ -180,13 +180,19 @@ export function registerDeployCreateCommand(parent: Command): void {
           verbose: globals.verbose ?? 0,
         };
 
-        printCreateSuccess('Deployment', 'deploymentId', String(taskId), fmt);
+        const human = isHumanOutput(fmt);
+        if (human) printCreateSuccess('Deployment', 'deploymentId', String(taskId), fmt);
 
         await waitForTask(
           (id) => client.deploymentTasks.get(id, pollReqOptions) as Promise<unknown>,
           String(taskId),
           { taskType: 'deployment', ...waitOpts!, outputFormat: fmt },
         );
+
+        // In machine output the create envelope is emitted only after the wait
+        // succeeds, so a timeout or failure leaves stdout with one document:
+        // the error envelope.
+        if (!human) printCreateSuccess('Deployment', 'deploymentId', String(taskId), fmt);
         return;
       }
 

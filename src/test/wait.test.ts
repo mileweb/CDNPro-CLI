@@ -143,6 +143,20 @@ test('waitForTask reports a failed task with its details', async () => {
   );
 });
 
+test('waitForTask attaches the task ID to a timeout error', async () => {
+  await assert.rejects(
+    muteStderr(() => waitForTask(
+      async () => running,
+      't9',
+      { taskType: 'deployment', timeout: 1, pollInterval: 30 },
+    )),
+    (e: unknown) =>
+      e instanceof CliError &&
+      e.code === 'TIMEOUT' &&
+      (e.details as { taskId?: string }).taskId === 't9',
+  );
+});
+
 test('polling writes progress to stderr and leaves stdout untouched', async () => {
   // Run in a child process: the test runner's own TAP report shares this
   // process's stdout and would be captured along with the polling output.

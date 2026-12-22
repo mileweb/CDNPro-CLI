@@ -20,7 +20,7 @@ test('withQuery appends to an existing query string', () => {
 import * as http from 'http';
 import * as zlib from 'zlib';
 import { AddressInfo } from 'net';
-import { ApiCore } from '../client/ApiCore';
+import { ApiCore, ApiError } from '../client/ApiCore';
 
 async function withServer<T>(
   handler: http.RequestListener,
@@ -223,6 +223,24 @@ test('the timeout message reports the configured limit and the elapsed time', as
     if (previous === undefined) delete process.env['CDNPRO_REQUEST_TIMEOUT_MS'];
     else process.env['CDNPRO_REQUEST_TIMEOUT_MS'] = previous;
   }
+});
+
+test('an HTTP error rejects with a structured ApiError', async () => {
+  await withServer((_req, res) => {
+    res.statusCode = 401;
+    res.setHeader('content-type', 'application/json');
+    res.end('{"code":"Unauthorized","message":"bad credentials"}');
+  }, async (core) => {
+    await assert.rejects(core.request('GET', '/x'), (err: unknown) => {
+      assert.ok(err instanceof ApiError);
+      assert.equal(err.name, 'ApiError');
+      assert.equal(err.code, 'AUTH_ERROR');
+      assert.equal(err.httpStatus, 401);
+      assert.deepEqual(err.body, { code: 'Unauthorized', message: 'bad credentials' });
+      assert.equal(err.message, 'Status code is 401, not 200/201/204');
+      return true;
+    });
+  });
 });
 
 test('a sub-millisecond timeout still times out instead of disabling the timer', async () => {

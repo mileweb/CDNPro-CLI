@@ -52,7 +52,62 @@ export interface RawResponse<T = unknown> {
   ctx: ResponseContext;
 }
 
-interface ApiError extends Error {
+/** Error classes shared with the CLI's exit codes. */
+export type ApiErrorCode =
+  | 'ERROR'
+  | 'AUTH_ERROR'
+  | 'NOT_FOUND'
+  | 'VALIDATION'
+  | 'FORBIDDEN'
+  | 'RATE_LIMITED'
+  | 'SERVER_ERROR'
+  | 'TIMEOUT'
+  | 'CONFIG_ERROR'
+  | 'PRECONDITION_FAILED'
+  | 'INCOMPLETE'
+  | 'CONFLICT';
+
+/** Map an HTTP status to an error class. */
+export function httpStatusToCode(status: number | undefined): ApiErrorCode {
+  switch (true) {
+    case status === 400: return 'VALIDATION';
+    case status === 401: return 'AUTH_ERROR';
+    case status === 403: return 'FORBIDDEN';
+    case status === 404: return 'NOT_FOUND';
+    case status === 409: return 'CONFLICT';
+    case status === 412: return 'PRECONDITION_FAILED';
+    case status === 429: return 'RATE_LIMITED';
+    case (status ?? 0) >= 500: return 'SERVER_ERROR';
+    default: return 'ERROR';
+  }
+}
+
+/**
+ * An HTTP response the API rejected (status outside 2xx). Carries the same
+ * classification as the CLI error envelope so library callers can branch on
+ * `code` or `httpStatus` instead of parsing the message.
+ */
+export class ApiError extends Error {
+  readonly code: ApiErrorCode;
+  readonly httpStatus: number | undefined;
+  readonly body?: unknown;
+  ctx?: ResponseContext;
+
+  constructor(
+    message: string,
+    opts: { httpStatus?: number; body?: unknown; ctx?: ResponseContext } = {},
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.httpStatus = opts.httpStatus;
+    this.code = httpStatusToCode(opts.httpStatus);
+    this.body = opts.body;
+    this.ctx = opts.ctx;
+  }
+}
+
+/** Plain Error with the extra fields attached to socket/stream failures. */
+interface ApiErrorLike extends Error {
   body?: unknown;
   code?: string;
   ctx?: ResponseContext;
@@ -316,12 +371,12 @@ export class ApiCore {
           settled = true;
           fn();
         };
-        const failResponse = (err: ApiError) => settle(() => {
+        const failResponse = (err: ApiErrorLike) => settle(() => {
           err.ctx = ctx as ResponseContext;
           reject(err);
         });
-        const abortedError = (): ApiError => {
-          const err: ApiError = new Error(
+        const abortedError = (): ApiErrorLike => {
+          const err: ApiErrorLike = new Error(
             `Connection closed before the response completed (${options.method} ` +
               `${options.hostname}${options.path ?? ''})`,
           );
@@ -331,7 +386,7 @@ export class ApiCore {
         };
 
         res.on('aborted', () => failResponse(abortedError()));
-        res.on('error', (err: Error) => failResponse(err as ApiError));
+        res.on('error', (err: Error) => failResponse(err as ApiErrorLike));
         res.on('close', () => {
           if (!res.complete) failResponse(abortedError());
         });
@@ -385,9 +440,11 @@ export class ApiCore {
             return;
           }
 
-          const err: ApiError = new Error(`Status code is ${res.statusCode}, not 200/201/204`);
-          err.body = obj;
-          err.ctx = ctx as ResponseContext;
+          const err = new ApiError(`Status code is ${res.statusCode}, not 200/201/204`, {
+            httpStatus: res.statusCode,
+            body: obj,
+            ctx: ctx as ResponseContext,
+          });
           settle(() => reject(err));
         };
 
@@ -405,11 +462,11 @@ export class ApiCore {
         if (uncomp) {
           uncomp.on('data', (chunk: Buffer) => { chunks.push(chunk); });
           uncomp.on('end', finalProc);
-          uncomp.on('error', (err: Error) => failResponse(err as ApiError));
+          uncomp.on('error', (err: Error) => failResponse(err as ApiErrorLike));
         }
       });
 
-      request.on('error', (err: ApiError) => {
+      request.on('error', (err: ApiErrorLike) => {
         err.ctx = ctx as ResponseContext;
         reject(err);
       });
@@ -435,7 +492,7 @@ export class ApiCore {
         // been running: a message hard-coding 30s misled QA when the wait was
         // shorter (an OS-level connect timeout fires first on some networks).
         const elapsedMs = Date.now() - stime;
-        const err: ApiError = new Error(
+        const err: ApiErrorLike = new Error(
           `Request timed out after ${formatDuration(elapsedMs)} ` +
             `(configured request timeout: ${formatDuration(timeoutMs)}; ` +
             `override with CDNPRO_REQUEST_TIMEOUT_MS)`,

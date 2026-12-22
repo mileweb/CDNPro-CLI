@@ -1,7 +1,7 @@
 import { Command } from 'commander';
 import { resolveCredentials, GlobalOptions } from '../../config';
 import { CDNProClient } from '../../../client/CDNProClient';
-import { printCreateSuccess, OutputFormat } from '../../output';
+import { printCreateSuccess, isHumanOutput, OutputFormat } from '../../output';
 import { handleError } from '../../errors';
 import { CliError } from '../../errors';
 import { readBodyFile, enrichWithLocationId, checkRequiredOption, validateRequestOrThrow } from '../../util';
@@ -174,13 +174,19 @@ export function registerPurgeCreateCommand(parent: Command): void {
           verbose: globals.verbose ?? 0,
         };
 
-        printCreateSuccess('Purge', 'purgeId', String(taskId), fmt);
+        const human = isHumanOutput(fmt);
+        if (human) printCreateSuccess('Purge', 'purgeId', String(taskId), fmt);
 
         await waitForTask(
           (id) => client.purges.get(id, pollReqOptions) as Promise<unknown>,
           String(taskId),
           { taskType: 'purge', ...waitOpts!, outputFormat: fmt },
         );
+
+        // In machine output the create envelope is emitted only after the wait
+        // succeeds, so a timeout or failure leaves stdout with one document:
+        // the error envelope.
+        if (!human) printCreateSuccess('Purge', 'purgeId', String(taskId), fmt);
         return;
       }
 

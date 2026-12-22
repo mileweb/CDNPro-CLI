@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { isNewer, buildUpdateCheck } from '../cli/updater';
 import { print } from '../cli/output';
+import { updateCheckAsJson } from '../cli/commands/update';
 
 function captureStdout(fn: () => void): string {
   const original = process.stdout.write;
@@ -106,6 +107,16 @@ test('buildUpdateCheck omits latest for an npx run', () => {
     updateAvailable: false,
     installScope: 'npx',
   });
+});
+
+test('update --check reports JSON by default when stdout is not a TTY', () => {
+  assert.equal(updateCheckAsJson(true, undefined, false), true);
+  assert.equal(updateCheckAsJson(true, undefined, true), false);
+  assert.equal(updateCheckAsJson(true, 'table', false), false);
+  assert.equal(updateCheckAsJson(true, 'json', true), true);
+  assert.equal(updateCheckAsJson(true, 'jsonl', true), true);
+  assert.equal(updateCheckAsJson(false, 'json', false), false);
+  assert.equal(updateCheckAsJson(undefined, undefined, false), false);
 });
 
 test('the update check payload is a single JSON document in the data envelope', () => {

@@ -5,7 +5,9 @@ import {
   commanderErrorToCode,
   outputOptionFromArgv,
   handleCommanderError,
+  handleError,
 } from '../cli/errors';
+import { ApiError } from '../client/ApiCore';
 import { printJson, stringifyJson } from '../cli/output';
 
 class ExitSignal extends Error {}
@@ -90,6 +92,29 @@ test('non-TTY: unknown option becomes a JSON VALIDATION envelope on stdout', () 
   assert.equal(res.stderr, '');
   assert.deepEqual(JSON.parse(res.stdout), {
     error: { code: 'VALIDATION', message: "unknown option '--bogus'" },
+  });
+});
+
+test('non-TTY: ApiError becomes the standard error envelope with httpStatus and body', () => {
+  const restore = setTty({ stdout: false, stderr: false });
+  let res: ReturnType<typeof captureExit>;
+  try {
+    res = captureExit(() => handleError(new ApiError('Status code is 401, not 200/201/204', {
+      httpStatus: 401,
+      body: { code: 'Unauthorized' },
+    })));
+  } finally {
+    restore();
+  }
+  assert.equal(res.code, 2);
+  assert.equal(res.stderr, '');
+  assert.deepEqual(JSON.parse(res.stdout), {
+    error: {
+      code: 'AUTH_ERROR',
+      message: 'Status code is 401, not 200/201/204',
+      httpStatus: 401,
+      body: { code: 'Unauthorized' },
+    },
   });
 });
 
