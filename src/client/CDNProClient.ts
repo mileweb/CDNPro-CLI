@@ -1,4 +1,5 @@
-import { ApiCore, ServerInfo, RequestOptions } from './ApiCore';
+import { ApiCore, ServerInfo, RequestOptions, ApiError } from './ApiCore';
+import type { ApiErrorCode } from './ApiCore';
 import { Properties } from './resources/Properties';
 import { Certificates } from './resources/Certificates';
 import { DeploymentTasks } from './resources/DeploymentTasks';
@@ -24,7 +25,8 @@ import { Contacts } from './resources/Contacts';
 import { ApiAccounts } from './resources/ApiAccounts';
 import { ApiCalls } from './resources/ApiCalls';
 
-export { ServerInfo, RequestOptions };
+export { ServerInfo, RequestOptions, ApiError };
+export type { ApiErrorCode };
 
 /**
  * CDN Pro API client.

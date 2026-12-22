@@ -225,6 +225,20 @@ test('update commands still accept --example without the positional argument', (
   assert.equal(typeof JSON.parse(res.stdout).name, 'string');
 });
 
+test('cert create and update require --san in self-signed mode', () => {
+  const create = run('cert', 'create', '--name', 'x', '--self-signed', 'RSA2048', '--common-name', 'x.mwtrial.info');
+  assert.equal(create.code, 4);
+  assert.equal(create.stderr, '');
+  assert.equal(JSON.parse(create.stdout).error.code, 'VALIDATION');
+  assert.match(JSON.parse(create.stdout).error.message, /--san/);
+
+  const update = run('cert', 'update', 'cert1', '--self-signed', 'ECC256', '--common-name', 'x.mwtrial.info');
+  assert.equal(update.code, 4);
+  assert.equal(update.stderr, '');
+  assert.equal(JSON.parse(update.stdout).error.code, 'VALIDATION');
+  assert.match(JSON.parse(update.stdout).error.message, /--san/);
+});
+
 test('unknown top-level command honors an explicit --output format', () => {
   // Explicit -o table when piped: human error on stderr, nothing on stdout.
   const pipedTable = run('-o', 'table', 'bogus');

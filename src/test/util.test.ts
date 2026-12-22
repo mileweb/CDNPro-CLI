@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { parseIntegerOption } from '../cli/util';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { parseIntegerOption, readBodyFile } from '../cli/util';
 
 test('parseIntegerOption accepts integer strings', () => {
   assert.equal(parseIntegerOption('3', '--property-version'), 3);
@@ -59,4 +62,15 @@ test('enrichWithLocationId takes the id from the Location header', () => {
 test('enrichWithLocationId fails loudly when no id is available', () => {
   assert.throws(() => enrichWithLocationId(rawResponse({})), /no resource ID/);
   assert.throws(() => enrichWithLocationId(rawResponse({ id: '' }, '')), /no resource ID/);
+});
+
+test('readBodyFile strips a leading UTF-8 BOM', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cdnpro-bom-'));
+  const file = path.join(dir, 'bom.json');
+  try {
+    fs.writeFileSync(file, '﻿{"name":"x"}', 'utf8');
+    assert.deepEqual(readBodyFile(file), { name: 'x' });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

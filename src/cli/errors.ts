@@ -2,7 +2,9 @@ import type { CommanderError } from 'commander';
 import chalk from 'chalk';
 import { sanitizeForTerminal } from './sanitize';
 import { printUpdateNotice } from './updater';
-import { InvalidArgumentError } from '../client/ApiCore';
+import { InvalidArgumentError, ApiError, httpStatusToCode } from '../client/ApiCore';
+
+export { httpStatusToCode };
 
 export const EXIT_CODES = {
   SUCCESS: 0,
@@ -51,20 +53,7 @@ function isApiError(err: unknown): err is ApiErrorLike {
   );
 }
 
-/** Map an HTTP status to the exit-code class. Exported for tests. */
-export function httpStatusToCode(status: number | undefined): ExitCodeKey {
-  switch (true) {
-    case status === 400: return 'VALIDATION';
-    case status === 401: return 'AUTH_ERROR';
-    case status === 403: return 'FORBIDDEN';
-    case status === 404: return 'NOT_FOUND';
-    case status === 409: return 'CONFLICT';
-    case status === 412: return 'PRECONDITION_FAILED';
-    case status === 429: return 'RATE_LIMITED';
-    case (status ?? 0) >= 500: return 'SERVER_ERROR';
-    default: return 'ERROR';
-  }
-}
+/** Map an HTTP status to the exit-code class. Re-exported for tests. */
 
 let currentOutput: string | undefined;
 
@@ -124,6 +113,12 @@ function exitWithNotice(code: number): never {
   process.exit(code);
 }
 
+/** A `--wait` polling failure carries the created task ID so callers can resume. */
+function taskIdDetails(err: unknown): { taskId: string } | undefined {
+  const taskId = (err as { taskId?: unknown } | null | undefined)?.taskId;
+  return typeof taskId === 'string' && taskId.length > 0 ? { taskId } : undefined;
+}
+
 export function handleError(err: unknown): never {
   if (err instanceof CliError) {
     if (!err.silent) {
@@ -138,6 +133,18 @@ export function handleError(err: unknown): never {
     exitWithNotice(EXIT_CODES.VALIDATION);
   }
 
+  // HTTP error response from the client (structured: code, httpStatus, body).
+  if (err instanceof ApiError) {
+    printError({
+      code: err.code,
+      message: err.message,
+      httpStatus: err.httpStatus,
+      body: err.body,
+      details: taskIdDetails(err),
+    });
+    exitWithNotice(EXIT_CODES[err.code]);
+  }
+
   // Socket-level timeouts (including our own 30s request timeout) have no
   // HTTP status, so map them before the status-based mapping below.
   const errno = (err as { code?: unknown }).code;
@@ -145,6 +152,7 @@ export function handleError(err: unknown): never {
     printError({
       code: 'TIMEOUT',
       message: err instanceof Error ? err.message : String(err),
+      details: taskIdDetails(err),
     });
     exitWithNotice(EXIT_CODES.TIMEOUT);
   }
@@ -157,11 +165,12 @@ export function handleError(err: unknown): never {
       message: err.message,
       httpStatus: status,
       body: (err as ApiErrorLike).body,
+      details: taskIdDetails(err),
     });
     exitWithNotice(EXIT_CODES[code]);
   }
 
-  printError({ code: 'ERROR', message: String(err) });
+  printError({ code: 'ERROR', message: String(err), details: taskIdDetails(err) });
   exitWithNotice(EXIT_CODES.ERROR);
 }
 

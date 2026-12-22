@@ -109,12 +109,20 @@ export function writeResultData(fields: Record<string, unknown> = {}): string {
  * message too; json/jsonl always get the envelope. Falls back to the envelope
  * when there is no message to show.
  */
+/**
+ * True when the result should be shown as human text on stderr rather than the
+ * JSON envelope on stdout: `--output table`, or no `--output` in a terminal.
+ */
+export function isHumanOutput(format?: string): boolean {
+  return format === undefined ? !!process.stdout.isTTY : format === 'table';
+}
+
 export function printWriteResult(
   fields: Record<string, unknown>,
   format?: string,
   humanMessage?: string,
 ): void {
-  const human = format === undefined ? !!process.stdout.isTTY : format === 'table';
+  const human = isHumanOutput(format);
   if (human && humanMessage) {
     // humanMessage often embeds IDs taken from the server's Location header.
     const text = sanitizeForTerminal(humanMessage);

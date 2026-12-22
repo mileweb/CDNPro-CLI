@@ -13,6 +13,23 @@ import { print, OutputFormat } from '../output';
 import { handleError, CliError } from '../errors';
 import { promptInput } from '../config';
 
+/**
+ * Decide whether `update --check` reports its result as JSON. Explicit
+ * `-o json|jsonl` always does and `-o table` never does; with no `--output`,
+ * a terminal gets the human summary and a pipe gets the JSON document,
+ * matching how every other command auto-detects its output.
+ */
+export function updateCheckAsJson(
+  check: boolean | undefined,
+  format: OutputFormat | undefined,
+  isTTY: boolean,
+): boolean {
+  if (check !== true) return false;
+  if (format === 'json' || format === 'jsonl') return true;
+  if (format === 'table') return false;
+  return !isTTY;
+}
+
 export function registerUpdateCommand(parent: Command): void {
   parent
     .command('update')
@@ -20,11 +37,12 @@ export function registerUpdateCommand(parent: Command): void {
     .option('--check', 'Only check if an update is available; do not install')
     .option('-y, --yes', 'Skip confirmation prompt')
     .action(async (opts: { check?: boolean; yes?: boolean }, cmdObj: Command) => {
-      // --output json|jsonl turns `--check` into a reporting command: one JSON
-      // document on stdout and nothing else. The install path keeps its human
-      // output, since prompting and the package manager both write to stdout.
+      // --check is a reporting command: one JSON document on stdout and
+      // nothing else when the caller asked for JSON or stdout is piped. The
+      // install path keeps its human output, since prompting and the package
+      // manager both write to stdout.
       const format = cmdObj.optsWithGlobals<{ output?: OutputFormat }>().output;
-      const asJson = opts.check === true && (format === 'json' || format === 'jsonl');
+      const asJson = updateCheckAsJson(opts.check, format, !!process.stdout.isTTY);
 
       // 1. Detect install scope first — fail fast for npx
       const installInfo = detectInstallInfo();

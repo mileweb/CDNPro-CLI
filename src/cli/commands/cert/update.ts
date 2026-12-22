@@ -25,7 +25,7 @@ export const CERT_UPDATE_OPTIONS: OptionMapping[] = [
   // Self-signed mode
   { flag: '--self-signed <alg>', target: 'cli-only', param: null,                     description: 'Algorithm: RSA2048 | ECC256 (server generates cert+key)' },
   { flag: '--common-name <cn>',  target: 'body', param: 'newVersion.identificationInfo.commonName',          description: 'CN for the certificate (required with --self-signed)' },
-  { flag: '--san <hostname>',    target: 'body', param: 'newVersion.identificationInfo.subjectAlternativeNames', description: 'Subject Alternative Name; repeatable', repeatable: true },
+  { flag: '--san <hostname>',    target: 'body', param: 'newVersion.identificationInfo.subjectAlternativeNames', description: 'Subject Alternative Name; repeatable; required with --self-signed', repeatable: true },
   { flag: '--country <CC>',      target: 'body', param: 'newVersion.identificationInfo.country',             description: '2-letter ISO-3166 country code' },
   { flag: '--state <state>',     target: 'body', param: 'newVersion.identificationInfo.state',               description: 'State or province' },
   { flag: '--city <city>',       target: 'body', param: 'newVersion.identificationInfo.city',                description: 'Locality' },
@@ -156,10 +156,19 @@ export function registerCertUpdateCommand(parent: Command): void {
           throw new CliError('VALIDATION', '--self-signed must be RSA2048 or ECC256');
         }
         if (!opts.commonName) throw new CliError('VALIDATION', '--common-name is required with --self-signed');
+        // The API requires identificationInfo.subjectAlternativeNames and rejects
+        // an empty list ("The SAN cannot be empty."), so require it up front.
+        const sans = opts.san ?? [];
+        if (sans.length === 0) {
+          throw new CliError(
+            'VALIDATION',
+            '--san <hostname> is required with --self-signed (the API requires at least one subject alternative name)',
+          );
+        }
 
         const identificationInfo: Record<string, unknown> = {
           commonName: opts.commonName,
-          subjectAlternativeNames: opts.san ?? [],
+          subjectAlternativeNames: sans,
         };
         if (opts.country) identificationInfo['country'] = opts.country;
         if (opts.state) identificationInfo['state'] = opts.state;

@@ -121,7 +121,7 @@ export async function waitForTask(
       consecutiveErrors += 1;
       if (!isTransientPollError(err) || consecutiveErrors > MAX_CONSECUTIVE_POLL_ERRORS) {
         if (spinner) spinner.fail(`Task ${label}: polling failed`);
-        throw err;
+        throw attachTaskId(err, taskId);
       }
       if (Date.now() >= deadline) break;
       await sleepUntil(opts.pollInterval * 1000, deadline);
@@ -172,11 +172,47 @@ export async function waitForTask(
   }
 
   if (spinner) spinner.fail(`Task ${label} timed out after ${opts.timeout}s`);
-  throw new CliError('TIMEOUT', `Task ${taskId} did not complete within ${opts.timeout}s`);
+  // Keep the task ID machine-readable: the create call succeeded and the task
+  // keeps running server-side, so a caller can poll it later.
+  throw new CliError(
+    'TIMEOUT',
+    `Task ${taskId} did not complete within ${opts.timeout}s`,
+    { taskId },
+  );
 }
 
 /** Give up after this many polling failures in a row. */
 const MAX_CONSECUTIVE_POLL_ERRORS = 3;
+
+/**
+ * Record the task ID on a fatal polling error without changing its class,
+ * classification, HTTP status, or body. The create call already succeeded, so
+ * a caller that sees the failure needs the ID to resume polling instead of
+ * risking a duplicate create.
+ */
+function attachTaskId(err: unknown, taskId: string): unknown {
+  if (err !== null && (typeof err === 'object' || typeof err === 'function')) {
+    try {
+      const target = err as { taskId?: string };
+      if (target.taskId === undefined) target.taskId = taskId;
+      return err;
+    } catch {
+      // Frozen or non-extensible error: copy its prototype and own properties
+      // so instanceof and the structured fields survive, then add the ID.
+      try {
+        const clone = Object.create(
+          Object.getPrototypeOf(err),
+          Object.getOwnPropertyDescriptors(err),
+        ) as { taskId?: string };
+        clone.taskId = taskId;
+        return clone;
+      } catch {
+        // Fall through to a plain wrapper.
+      }
+    }
+  }
+  return new CliError('ERROR', err instanceof Error ? err.message : String(err), { taskId });
+}
 
 /** Rate limiting, server errors, timeouts, and dropped connections are worth retrying. */
 function isTransientPollError(err: unknown): boolean {

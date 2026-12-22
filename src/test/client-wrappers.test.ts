@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import * as http from 'http';
 import { AddressInfo } from 'net';
-import { CDNProClient } from '../client/CDNProClient';
+import { CDNProClient, ApiError } from '../client/CDNProClient';
 import { getSpec } from '../schema/loader';
 
 interface Seen { method: string; path: string }
@@ -66,6 +66,28 @@ test('a numeric customer id of 0 is accepted; empty ids are rejected', async () 
   const client = new CDNProClient({ host: 'h', user: 'u', secretKey: 'k' });
   assert.throws(() => client.serviceQuotas.getByCustomer(''), /customerId is required/);
   assert.throws(() => client.serviceQuotas.delete(''), /serviceQuotaId is required/);
+});
+
+test('the library entry exports ApiError and client.request rejects with it', async () => {
+  const server = http.createServer((_req, res) => {
+    res.statusCode = 404;
+    res.setHeader('content-type', 'application/json');
+    res.end('{"code":"NotFound","message":"missing"}');
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  const client = new CDNProClient({ host: '127.0.0.1', user: 'u', secretKey: 'k', scheme: 'http', port });
+  try {
+    await assert.rejects(client.request('GET', '/cdn/properties/nope'), (err: unknown) => {
+      assert.ok(err instanceof ApiError);
+      assert.equal(err.code, 'NOT_FOUND');
+      assert.equal(err.httpStatus, 404);
+      return true;
+    });
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test('the client exposes no wrapper for the removed internal endpoints', () => {

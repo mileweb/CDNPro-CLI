@@ -4,6 +4,7 @@ import { execFile } from 'node:child_process';
 import * as path from 'node:path';
 import { waitForTask, parseWaitOptions } from '../cli/wait';
 import { CliError } from '../cli/errors';
+import { ApiError } from '../client/ApiCore';
 
 /** Silence the NDJSON poll events waitForTask writes to stderr when not on a TTY. */
 function muteStderr<T>(fn: () => Promise<T>): Promise<T> {
@@ -140,6 +141,54 @@ test('waitForTask reports a failed task with its details', async () => {
       { taskType: 'deployment', timeout: 5, pollInterval: 0.01 },
     )),
     /failed: bad cert/,
+  );
+});
+
+test('a fatal polling error keeps its classification and carries the task ID', async () => {
+  const original = new ApiError('Status code is 404, not 200/201/204', {
+    httpStatus: 404,
+    body: { code: 'NotFound' },
+  });
+  await assert.rejects(
+    muteStderr(() => waitForTask(
+      async () => { throw original; },
+      't10',
+      { taskType: 'deployment', timeout: 30, pollInterval: 0.01 },
+    )),
+    (e: unknown) => {
+      assert.equal(e, original);
+      assert.ok(e instanceof ApiError);
+      assert.equal(e.code, 'NOT_FOUND');
+      assert.equal(e.httpStatus, 404);
+      assert.deepEqual(e.body, { code: 'NotFound' });
+      assert.equal((e as { taskId?: string }).taskId, 't10');
+      return true;
+    },
+  );
+});
+
+test('exhausted transient polling errors carry the task ID', async () => {
+  await assert.rejects(
+    muteStderr(() => waitForTask(
+      async () => { throw httpError(503); },
+      't11',
+      { taskType: 'deployment', timeout: 30, pollInterval: 0.01 },
+    )),
+    (e: unknown) => (e as { taskId?: string }).taskId === 't11',
+  );
+});
+
+test('waitForTask attaches the task ID to a timeout error', async () => {
+  await assert.rejects(
+    muteStderr(() => waitForTask(
+      async () => running,
+      't9',
+      { taskType: 'deployment', timeout: 1, pollInterval: 30 },
+    )),
+    (e: unknown) =>
+      e instanceof CliError &&
+      e.code === 'TIMEOUT' &&
+      (e.details as { taskId?: string }).taskId === 't9',
   );
 });
 
