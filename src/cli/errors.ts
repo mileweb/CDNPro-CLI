@@ -113,6 +113,12 @@ function exitWithNotice(code: number): never {
   process.exit(code);
 }
 
+/** A `--wait` polling failure carries the created task ID so callers can resume. */
+function taskIdDetails(err: unknown): { taskId: string } | undefined {
+  const taskId = (err as { taskId?: unknown } | null | undefined)?.taskId;
+  return typeof taskId === 'string' && taskId.length > 0 ? { taskId } : undefined;
+}
+
 export function handleError(err: unknown): never {
   if (err instanceof CliError) {
     if (!err.silent) {
@@ -134,6 +140,7 @@ export function handleError(err: unknown): never {
       message: err.message,
       httpStatus: err.httpStatus,
       body: err.body,
+      details: taskIdDetails(err),
     });
     exitWithNotice(EXIT_CODES[err.code]);
   }
@@ -145,6 +152,7 @@ export function handleError(err: unknown): never {
     printError({
       code: 'TIMEOUT',
       message: err instanceof Error ? err.message : String(err),
+      details: taskIdDetails(err),
     });
     exitWithNotice(EXIT_CODES.TIMEOUT);
   }
@@ -157,11 +165,12 @@ export function handleError(err: unknown): never {
       message: err.message,
       httpStatus: status,
       body: (err as ApiErrorLike).body,
+      details: taskIdDetails(err),
     });
     exitWithNotice(EXIT_CODES[code]);
   }
 
-  printError({ code: 'ERROR', message: String(err) });
+  printError({ code: 'ERROR', message: String(err), details: taskIdDetails(err) });
   exitWithNotice(EXIT_CODES.ERROR);
 }
 

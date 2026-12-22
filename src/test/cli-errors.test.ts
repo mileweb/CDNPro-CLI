@@ -118,6 +118,32 @@ test('non-TTY: ApiError becomes the standard error envelope with httpStatus and 
   });
 });
 
+test('non-TTY: a polling failure envelope keeps httpStatus/body and adds details.taskId', () => {
+  const err = new ApiError('Status code is 503, not 200/201/204', {
+    httpStatus: 503,
+    body: { code: 'ServiceUnavailable' },
+  });
+  (err as { taskId?: string }).taskId = 'task-1';
+  const restore = setTty({ stdout: false, stderr: false });
+  let res: ReturnType<typeof captureExit>;
+  try {
+    res = captureExit(() => handleError(err));
+  } finally {
+    restore();
+  }
+  assert.equal(res.code, 7);
+  assert.equal(res.stderr, '');
+  assert.deepEqual(JSON.parse(res.stdout), {
+    error: {
+      code: 'SERVER_ERROR',
+      message: 'Status code is 503, not 200/201/204',
+      httpStatus: 503,
+      body: { code: 'ServiceUnavailable' },
+      details: { taskId: 'task-1' },
+    },
+  });
+});
+
 test('non-TTY: missing positional argument becomes a JSON VALIDATION envelope', () => {
   const restore = setTty({ stdout: false, stderr: false });
   let res: ReturnType<typeof captureExit>;
