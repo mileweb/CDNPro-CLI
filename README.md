@@ -127,32 +127,6 @@ Credentials are stored securely:
   - macOS: `~/Library/Preferences/cdnpro-nodejs/config.json`
   - Windows: `%APPDATA%\cdnpro-nodejs\Config\config.json`
 
-### Handling secrets in request bodies
-
-Create/update bodies for certificates, certificate versions, secrets, webhooks, contacts, and admin
-accounts can contain sensitive values (private keys, secret text, API keys, PII). The CLI limits
-incidental exposure, but it cannot hide a payload from a caller running under the same OS account.
-
-- Prefer `--file -` to read the body from stdin, e.g.
-  `printf '%s' "$SECRET_JSON" | cdnpro secret create --file -`, so the plaintext never has to touch
-  the disk. Feed `SECRET_JSON` from your secret store or CI secret variable.
-- If you use a file, restrict it: `chmod 600 secret.json`. The CLI does not check file
-  permissions; securing the file is the caller's responsibility. (Windows ACLs work the same way
-  but are not inspected either.)
-- Keep secrets out of command-line arguments: argv is visible to other processes (`ps`) and often to
-  shell history. That includes the global `--secret-key` flag, so for your *API credentials* prefer a
-  saved profile (the secret goes to the OS keychain) and, for CI, the `CDNPRO_SECRETKEY` environment
-  variable populated from your CI's secret store. Environment variables are less exposed than argv,
-  but a same-user process can still read `/proc/<pid>/environ`. Secrets inside request bodies belong
-  in `--file -` / a restricted file, as above.
-- `-v`/`-vv` diagnostics go to **stderr**, so they never corrupt piped JSON. `-vv` redacts the
-  `Authorization` header and sensitive body fields (`privateKey`, `secret`, `secretKey`, `apiKey`,
-  passwords, tokens, PEM private keys). Redaction is best-effort — still treat logs as sensitive.
-- Success response bodies are never written to the diagnostic log.
-- For AI agents and other automation, run the CLI under a separate OS account, or through a
-  wrapper/credential broker, that can read the secret while the agent cannot. A same-user agent can
-  read any file the CLI can read; the CLI cannot enforce that boundary.
-
 ## Global Options
 
 These options are available on every command:
@@ -992,6 +966,33 @@ try {
 `PRECONDITION_FAILED`, or `ERROR`), `httpStatus`, `body` (the parsed API error body), and `ctx`
 (response timing and headers). Network failures reject with the underlying Node error
 (`code: 'ETIMEDOUT'`, etc.) with `ctx` attached.
+
+## Handling Sensitive Data
+
+Beyond the API credentials covered in [Authentication](#authentication), create/update bodies for
+certificates, certificate versions, secrets, webhooks, contacts, and admin accounts can contain
+sensitive values (private keys, secret text, API keys, PII). The CLI limits incidental exposure,
+but it cannot hide a payload from a caller running under the same OS account.
+
+- Prefer `--file -` to read the body from stdin, e.g.
+  `printf '%s' "$SECRET_JSON" | cdnpro secret create --file -`, so the plaintext never has to touch
+  the disk. Feed `SECRET_JSON` from your secret store or CI secret variable.
+- If you use a file, restrict it: `chmod 600 secret.json`. The CLI does not check file
+  permissions; securing the file is the caller's responsibility. (Windows ACLs work the same way
+  but are not inspected either.)
+- Keep secrets out of command-line arguments: argv is visible to other processes (`ps`) and often to
+  shell history. That includes the global `--secret-key` flag, so for your *API credentials* prefer a
+  saved profile (the secret goes to the OS keychain) and, for CI, the `CDNPRO_SECRETKEY` environment
+  variable populated from your CI's secret store. Environment variables are less exposed than argv,
+  but a same-user process can still read `/proc/<pid>/environ`. Secrets inside request bodies belong
+  in `--file -` / a restricted file, as above.
+- `-v`/`-vv` diagnostics go to **stderr**, so they never corrupt piped JSON. `-vv` redacts the
+  `Authorization` header and sensitive body fields (`privateKey`, `secret`, `secretKey`, `apiKey`,
+  passwords, tokens, PEM private keys). Redaction is best-effort — still treat logs as sensitive.
+- Success response bodies are never written to the diagnostic log.
+- For AI agents and other automation, run the CLI under a separate OS account, or through a
+  wrapper/credential broker, that can read the secret while the agent cannot. A same-user agent can
+  read any file the CLI can read; the CLI cannot enforce that boundary.
 
 ## OpenAPI Spec (`openapi.json`)
 
