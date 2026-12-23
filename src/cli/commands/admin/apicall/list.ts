@@ -13,12 +13,13 @@ import {
   buildRequestFromMapping,
   registerMappings,
 } from '../../../option-map';
+import { unmangleMsysPath } from './path-filter';
 
 export const APICALL_LIST_OPTIONS: OptionMapping[] = [
   { flag: '--from <date>',          target: 'query', param: 'startdate',   description: 'Start date (RFC 3339 UTC with timezone)' },
   { flag: '--to <date>',            target: 'query', param: 'enddate',     description: 'End date (RFC 3339 UTC with timezone)' },
   { flag: '--method <method>',      target: 'query', param: 'method',      description: 'Filter by HTTP method: GET | POST | PATCH | PUT | DELETE' },
-  { flag: '--path <uri>',           target: 'query', param: 'path',        description: 'Filter by API path' },
+  { flag: '--path <uri>',           target: 'query', param: 'path',        description: 'Filter by API path', transform: unmangleMsysPath },
   { flag: '--safe <bool>',          target: 'query', param: 'safe',        description: 'Filter by safe flag: true | false' },
   { flag: '--caller <name-or-id>',  target: 'query', param: 'caller',      description: 'Filter by API account name or ID' },
   { flag: '--for-customer <id>',    target: 'query', param: 'onbehalfof', description: 'Filter by on-behalf-of customer: customer ID | none | any' },

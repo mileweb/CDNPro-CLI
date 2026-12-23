@@ -23,6 +23,8 @@ export interface OptionMapping {
   repeatable?: boolean;
   /** True for boolean flags (no value argument) */
   boolean?: boolean;
+  /** Optional normalization applied to the value before it is placed in the request */
+  transform?: (value: string) => string;
 }
 
 // ── Shared presets ─────────────────────────────────────────────────
@@ -173,7 +175,12 @@ export function buildRequestFromMapping(
     if (Array.isArray(val) && val.length === 0) continue;
 
     // Boolean flags are set to true by Commander; convert to string for query params
-    const value = (m.boolean && m.target === 'query') ? String(val) : val;
+    let value: unknown = (m.boolean && m.target === 'query') ? String(val) : val;
+    if (m.transform) {
+      value = Array.isArray(value)
+        ? value.map((v) => m.transform!(String(v)))
+        : m.transform(String(value));
+    }
 
     switch (m.target) {
       case 'query':

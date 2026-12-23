@@ -767,6 +767,9 @@ cdnpro admin apicall get <id>
 ```
 
 `admin apicall counts` defaults `--from` to 24 hours ago and `--to` to now.
+On Windows Git Bash/MSYS2, `--path` values that MSYS rewrites into Windows paths
+(for example `C:/Program Files/Git/cdn/report/`) are converted back to their
+POSIX form (`/cdn/report/`) before the request is sent.
 
 ### Schema Introspection
 
