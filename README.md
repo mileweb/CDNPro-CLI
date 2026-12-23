@@ -147,7 +147,7 @@ Enumerated option values (e.g. `--target`, `--status`, `--action`) and date-time
 sent. Date-times must be RFC 3339 with a timezone. An invalid value exits with code 4 and lists the
 accepted values or expected format.
 
-Each HTTP request times out after 30 seconds. Set `CDNPRO_REQUEST_TIMEOUT_MS` to a positive number
+Each HTTP request times out after 60 seconds. Set `CDNPRO_REQUEST_TIMEOUT_MS` to a positive number
 of milliseconds to change that. A timeout exits with code 8 and the message reports the configured
 limit alongside the time actually elapsed.
 

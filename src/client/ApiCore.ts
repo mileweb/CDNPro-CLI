@@ -171,7 +171,7 @@ function withQuery(path: string, query?: Record<string, string | number | boolea
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']);
 
 /** Default inactivity timeout for a request, in milliseconds. */
-const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
 
 /**
  * Per-request inactivity timeout. Override with CDNPRO_REQUEST_TIMEOUT_MS for
