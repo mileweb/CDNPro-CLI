@@ -94,6 +94,7 @@ cdnpro auth list                   # Show saved profiles; "(default)" marks the 
 cdnpro auth switch staging         # Mark "staging" as the default; other profiles stay
 cdnpro auth status                 # Test the default profile
 cdnpro auth status --profile qa1   # Test qa1 without changing the default
+cdnpro whoami                      # Alias of `auth status`
 cdnpro auth logout                 # Remove the profile marked (default)
 cdnpro auth logout --profile staging
 ```
@@ -243,6 +244,10 @@ stderr. Argument-parsing errors (unknown option, missing required argument, unkn
 `cdnpro schema` errors use the same envelope when stdout is not a terminal — for example
 `{"error":{"code":"VALIDATION","message":"missing required argument 'id'"}}` — so a script never
 has to parse plain text out of stderr. In a terminal they print as `Error [CODE]: message`.
+
+Request-body validation failures list `validationErrors` (field paths, messages, and
+keyword-specific details) plus a `hint`. Pass `--verbose` (`-v`) to include the full request
+`schema` in the JSON error envelope for offline debugging.
 
 | Code | Meaning |
 |---|---|
@@ -767,6 +772,9 @@ cdnpro admin apicall get <id>
 ```
 
 `admin apicall counts` defaults `--from` to 24 hours ago and `--to` to now.
+On Windows Git Bash/MSYS2, `--path` values that MSYS rewrites into Windows paths
+(for example `C:/Program Files/Git/cdn/report/`) are converted back to their
+POSIX form (`/cdn/report/`) before the request is sent.
 
 ### Schema Introspection
 

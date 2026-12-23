@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as readline from 'readline';
-import { CliError, outputsHumanErrors } from './errors';
+import { CliError, outputsHumanErrors, isVerbose } from './errors';
 import { stringifyJson } from './output';
 import { OptionMapping, flagForBodyPath } from './option-map';
 import { validateBody, ValidationResult } from '../schema/validate';
@@ -35,8 +35,9 @@ export function readBodyFile(filePath: string): unknown {
  * Formats and emits a validation failure, then throws a CliError (exit code 4).
  *
  * In table/TTY mode: human-readable error lines on stderr.
- * In JSON mode: machine-readable envelope on stdout with the full schema
- *   so an AI agent can self-correct without a second round-trip.
+ * In JSON mode: machine-readable envelope on stdout with the field-level
+ *   validation errors and a hint; the full request schema is included only
+ *   when --verbose was passed.
  *
  * @param result   - The ValidationResult from validateBody()
  * @param hint     - The full `cdnpro <resource> <operation> --example` command string for the hint message
@@ -78,8 +79,8 @@ export function emitValidationError(
             ...(cliFlag ? { cliFlag } : {}),
           };
         }),
-        schema: result.schema,
-        hint: `Run \`${hint}\` to see a valid body template`,
+        ...(isVerbose() ? { schema: result.schema } : {}),
+        hint: `Run \`${hint}\` to see a valid body template; add --verbose to include the request schema`,
       },
     };
     process.stdout.write(stringifyJson(envelope) + '\n');

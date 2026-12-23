@@ -8,6 +8,7 @@ import {
   checkRequiredMappings,
   OptionMapping,
 } from '../cli/option-map';
+import { unmangleMsysPath } from '../cli/commands/admin/apicall/path-filter';
 
 const mappings: OptionMapping[] = [
   { flag: '--limit <n>', target: 'query', param: 'limit', description: '' },
@@ -58,6 +59,36 @@ test('buildRequestFromMapping routes query, header, body, and cli-only options',
   assert.deepEqual(query, { limit: '5', caOnly: 'true' });
   assert.deepEqual(reqOptions, { reportRange: 'self-only' });
   assert.deepEqual(body, { filters: { hostnames: ['a.example', 'b.example'] } });
+});
+
+test('unmangleMsysPath restores paths rewritten under the MSYS root', () => {
+  const gitBashEnv = {
+    MSYSTEM: 'MINGW64',
+    MINGW_PREFIX: 'C:/Program Files/Git/mingw64',
+    EXEPATH: 'C:\\Program Files\\Git\\bin',
+  };
+  assert.equal(unmangleMsysPath('C:/Program Files/Git/cdn/report/', gitBashEnv), '/cdn/report/');
+  assert.equal(unmangleMsysPath('C:/Program Files/Git/notallowed/', gitBashEnv), '/notallowed/');
+  assert.equal(unmangleMsysPath('C:/Program Files/Git/cdn', gitBashEnv), '/cdn');
+  assert.equal(unmangleMsysPath('C:\\Program Files\\Git\\ngadmin\\contacts', gitBashEnv), '/ngadmin/contacts');
+  assert.equal(unmangleMsysPath('c:/program files/git/report/', gitBashEnv), '/report/');
+  assert.equal(unmangleMsysPath('C:/Program Files/Git', gitBashEnv), '/');
+  assert.equal(unmangleMsysPath('/cdn/report/', gitBashEnv), '/cdn/report/');
+  assert.equal(unmangleMsysPath('C:/Other/place/', gitBashEnv), 'C:/Other/place/');
+  assert.equal(unmangleMsysPath('C:/Program Files/Git/cdn/report/', {}), 'C:/Program Files/Git/cdn/report/');
+});
+
+test('unmangleMsysPath falls back to EXEPATH when MINGW_PREFIX is absent', () => {
+  const msysEnv = { MSYSTEM: 'MSYS', EXEPATH: 'C:\\msys64\\usr\\bin' };
+  assert.equal(unmangleMsysPath('C:/msys64/cdn/report/', msysEnv), '/cdn/report/');
+});
+
+test('buildRequestFromMapping applies an option transform', () => {
+  const pathMappings: OptionMapping[] = [
+    { flag: '--path <uri>', target: 'query', param: 'path', description: '', transform: (v) => `/${v.toUpperCase()}` },
+  ];
+  const { query } = buildRequestFromMapping({ path: 'cdn/report/' }, pathMappings);
+  assert.deepEqual(query, { path: '/CDN/REPORT/' });
 });
 
 test('buildRequestFromMapping skips empty values and empty repeatables', () => {

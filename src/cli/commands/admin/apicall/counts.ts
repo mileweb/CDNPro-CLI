@@ -9,11 +9,12 @@ import {
   buildRequestFromMapping,
   registerMappings,
 } from '../../../option-map';
+import { unmangleMsysPath } from './path-filter';
 
 export const APICALL_COUNTS_OPTIONS: OptionMapping[] = [
   { flag: '--from <date>',    target: 'query', param: 'startdate',   description: 'Start of the time window (RFC 3339 UTC); defaults to 24h ago' },
   { flag: '--to <date>',      target: 'query', param: 'enddate',     description: 'End of the time window (RFC 3339 UTC); defaults to now' },
-  { flag: '--path <prefix>',  target: 'query', param: 'path',        description: 'Count calls whose path starts with this prefix: /cdn/ | /ngadmin/ | /hdt/' },
+  { flag: '--path <prefix>',  target: 'query', param: 'path',        description: 'Count calls whose path starts with this prefix: /cdn/ | /ngadmin/ | /hdt/', transform: unmangleMsysPath },
 ];
 
 export function registerAdminApiCallCountsCommand(parent: Command): void {
