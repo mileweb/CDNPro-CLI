@@ -62,6 +62,18 @@ export function setErrorOutput(output: string | undefined): void {
   currentOutput = output;
 }
 
+let currentVerbose = 0;
+
+/** Record the parsed global --verbose count for optional debug detail. */
+export function setVerbose(level: number | undefined): void {
+  currentVerbose = typeof level === 'number' ? level : 0;
+}
+
+/** True when the caller passed --verbose (-v) or higher. */
+export function isVerbose(): boolean {
+  return currentVerbose > 0;
+}
+
 /**
  * Human-readable errors when the caller asked for table output, JSON errors
  * for json/jsonl, and the TTY/piped default when no format was specified.

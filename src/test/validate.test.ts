@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { validateBody } from '../schema/validate';
+import { emitValidationError } from '../cli/util';
+import { CliError, setErrorOutput, setVerbose } from '../cli/errors';
 
 test('does not coerce types or mutate the body being validated', () => {
   // Commands that build bodies from flags convert numbers themselves
@@ -84,4 +86,40 @@ test('representative flag-built bodies validate against their schemas', () => {
       `${method.toUpperCase()} ${path}: ${JSON.stringify(result.errors)}`,
     );
   }
+});
+
+function captureValidationEnvelope(body: unknown, verbose: boolean): { error: Record<string, unknown> } {
+  setErrorOutput('json');
+  setVerbose(verbose ? 1 : 0);
+  const chunks: string[] = [];
+  const originalWrite = process.stdout.write;
+  process.stdout.write = ((chunk: unknown) => { chunks.push(String(chunk)); return true; }) as typeof process.stdout.write;
+  try {
+    const result = validateBody('/cdn/validations', 'post', body);
+    assert.equal(result.valid, false);
+    assert.throws(
+      () => emitValidationError(result, 'cdnpro validation create --example', 'json'),
+      (err: unknown) => err instanceof CliError && err.code === 'VALIDATION' && err.silent,
+    );
+  } finally {
+    process.stdout.write = originalWrite;
+    setVerbose(0);
+    setErrorOutput(undefined);
+  }
+  return JSON.parse(chunks.join(''));
+}
+
+test('validation error envelope omits the full schema by default', () => {
+  const envelope = captureValidationEnvelope({ propertyId: 'p' }, false);
+  assert.equal(envelope.error.code, 'VALIDATION');
+  assert.ok(Array.isArray(envelope.error.validationErrors));
+  assert.equal('schema' in envelope.error, false);
+  assert.match(String(envelope.error.hint), /--verbose/);
+});
+
+test('validation error envelope includes the request schema with --verbose', () => {
+  const envelope = captureValidationEnvelope({ propertyId: 'p' }, true);
+  assert.equal('schema' in envelope.error, true);
+  assert.equal(typeof envelope.error.schema, 'object');
+  assert.notEqual(envelope.error.schema, null);
 });

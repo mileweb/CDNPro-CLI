@@ -245,6 +245,10 @@ stderr. Argument-parsing errors (unknown option, missing required argument, unkn
 `{"error":{"code":"VALIDATION","message":"missing required argument 'id'"}}` — so a script never
 has to parse plain text out of stderr. In a terminal they print as `Error [CODE]: message`.
 
+Request-body validation failures list `validationErrors` (field paths, messages, and
+keyword-specific details) plus a `hint`. Pass `--verbose` (`-v`) to include the full request
+`schema` in the JSON error envelope for offline debugging.
+
 | Code | Meaning |
 |---|---|
 | 0 | Success |

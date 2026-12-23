@@ -7,6 +7,7 @@ import {
   handleCommanderError,
   outputOptionFromArgv,
   setErrorOutput,
+  setVerbose,
   CliError,
 } from './errors';
 import { validateOutputOption } from './util';
@@ -46,6 +47,7 @@ program
       handleError(err);
     }
     setErrorOutput(globals.output as string | undefined);
+    setVerbose(globals.verbose as number | undefined);
 
     // Commander stores --no-color as `color: false`.
     if (globals.color === false) {
