@@ -94,6 +94,7 @@ cdnpro auth list                   # Show saved profiles; "(default)" marks the 
 cdnpro auth switch staging         # Mark "staging" as the default; other profiles stay
 cdnpro auth status                 # Test the default profile
 cdnpro auth status --profile qa1   # Test qa1 without changing the default
+cdnpro whoami                      # Alias of `auth status`
 cdnpro auth logout                 # Remove the profile marked (default)
 cdnpro auth logout --profile staging
 ```

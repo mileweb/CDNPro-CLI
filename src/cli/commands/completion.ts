@@ -6,7 +6,7 @@ import { renderBashFlagCases, renderPowerShellFlagCases } from '../completion-da
 // ─── Static command tree ────────────────────────────────────────────────────
 
 const TOP_CMDS: string[] = [
-  'auth', 'property', 'property-version', 'cert', 'cert-version', 'deploy', 'validation',
+  'auth', 'whoami', 'property', 'property-version', 'cert', 'cert-version', 'deploy', 'validation',
   'edge-hostname', 'purge', 'prefetch', 'report', 'log-config',
   'log-aggregation-point', 'annotation', 'hostname', 'hostname-history', 'webhook',
   'secret', 'service-quota', 'api-permission', 'shield', 'isp',
@@ -16,6 +16,7 @@ const TOP_CMDS: string[] = [
 
 const TOP_CMD_DESCRIPTIONS: Record<string, string> = {
   auth: 'Manage credential profiles',
+  whoami: 'Test credentials (alias of auth status)',
   property: 'Manage CDN properties',
   'property-version': 'Manage property versions',
   cert: 'Manage TLS certificates',
@@ -334,6 +335,7 @@ _cdnpro() {
     command)
       local commands=(
         'auth:Manage credential profiles'
+        'whoami:Test credentials (alias of auth status)'
         'property:Manage CDN properties'
         'property-version:Manage property versions'
         'cert:Manage TLS certificates'

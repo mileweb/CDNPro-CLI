@@ -259,34 +259,47 @@ export function registerAuthCommands(parent: Command): void {
       }
     });
 
+  const addStatusOptions = (cmd: Command): Command =>
+    cmd
+      .option('-p, --profile <name>', 'Profile to test')
+      .option('--host <host>', 'Override API host')
+      .option('--user <user>', 'Override username')
+      .option('--secret-key <key>', 'Override secret key');
+
+  const runStatus = async (cmd: Command): Promise<void> => {
+    try {
+      // Same flag collision as login: --profile/--host/--user/--secret-key
+      // are defined on the root command, which consumes them.
+      const globals = cmd.optsWithGlobals<GlobalOptions>();
+      const serverInfo = await resolveCredentials({
+        profile: globals.profile,
+        host: globals.host,
+        user: globals.user,
+        secretKey: globals.secretKey,
+      });
+
+      const client = new CDNProClient(serverInfo);
+      await client.properties.list({ limit: 1 } as Record<string, unknown>);
+
+      console.log(chalk.green('Credentials OK'));
+      console.log(`  host: ${serverInfo.host}`);
+      console.log(`  user: ${serverInfo.user}`);
+    } catch (err) {
+      handleError(err);
+    }
+  };
+
   // cdnpro auth status
-  auth
-    .command('status')
-    .description('Test credentials with a lightweight API call')
-    .option('-p, --profile <name>', 'Profile to test')
-    .option('--host <host>', 'Override API host')
-    .option('--user <user>', 'Override username')
-    .option('--secret-key <key>', 'Override secret key')
-    .action(async (_opts: { profile?: string; host?: string; user?: string; secretKey?: string }, cmd: Command) => {
-      try {
-        // Same flag collision as login: --profile/--host/--user/--secret-key
-        // are defined on the root command, which consumes them.
-        const globals = cmd.optsWithGlobals<GlobalOptions>();
-        const serverInfo = await resolveCredentials({
-          profile: globals.profile,
-          host: globals.host,
-          user: globals.user,
-          secretKey: globals.secretKey,
-        });
+  addStatusOptions(
+    auth
+      .command('status')
+      .description('Test credentials with a lightweight API call'),
+  ).action((_opts: Record<string, unknown>, cmd: Command) => runStatus(cmd));
 
-        const client = new CDNProClient(serverInfo);
-        await client.properties.list({ limit: 1 } as Record<string, unknown>);
-
-        console.log(chalk.green('Credentials OK'));
-        console.log(`  host: ${serverInfo.host}`);
-        console.log(`  user: ${serverInfo.user}`);
-      } catch (err) {
-        handleError(err);
-      }
-    });
+  // cdnpro whoami (alias of auth status)
+  addStatusOptions(
+    parent
+      .command('whoami')
+      .description('Test credentials with a lightweight API call (alias of auth status)'),
+  ).action((_opts: Record<string, unknown>, cmd: Command) => runStatus(cmd));
 }

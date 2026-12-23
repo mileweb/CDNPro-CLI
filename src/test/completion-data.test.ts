@@ -116,6 +116,10 @@ function complete(script: string, words: string[], cword: number): string[] {
   }
 }
 
+test('bash: top-level completion includes whoami', { skip: !hasBash }, () => {
+  assert.ok(complete(generateBashScript(), ['cdnpro', 'who'], 1).includes('whoami'));
+});
+
 test('bash: options typed earlier do not change which command is completed', { skip: !hasBash }, () => {
   const script = generateBashScript();
   assert.deepEqual(complete(script, ['cdnpro', 'update', '--check', '--y'], 3), ['--yes']);
