@@ -8,7 +8,7 @@ import { registerAdminContactDeleteCommand } from './delete';
 export function registerAdminContactCommands(parent: Command): void {
   const cmd = parent
     .command('contact')
-    .description('Manage reseller contacts');
+    .description('Manage contacts for the current customer (read-only/operator API accounts can only read)');
 
   registerAdminContactListCommand(cmd);
   registerAdminContactGetCommand(cmd);

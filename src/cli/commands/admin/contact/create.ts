@@ -20,7 +20,7 @@ export const ADMIN_CONTACT_CREATE_OPTIONS: OptionMapping[] = [
 export function registerAdminContactCreateCommand(parent: Command): void {
   const cmd = parent
     .command('create')
-    .description('Create a contact');
+    .description('Create a contact (requires the root API account)');
 
   registerOptionsFromMapping(cmd, ADMIN_CONTACT_CREATE_OPTIONS);
   registerMappings('admin-contact', 'create', ADMIN_CONTACT_CREATE_OPTIONS);

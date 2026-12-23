@@ -6,7 +6,7 @@ import { registerAdminApiCallGetCommand } from './get';
 export function registerAdminApiCallCommands(parent: Command): void {
   const cmd = parent
     .command('apicall')
-    .description('View API call audit log');
+    .description('View the API call audit log for the current customer');
 
   registerAdminApiCallListCommand(cmd);
   registerAdminApiCallCountsCommand(cmd);

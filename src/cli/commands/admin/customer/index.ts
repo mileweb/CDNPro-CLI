@@ -7,7 +7,7 @@ import { registerAdminCustomerUpdateCommand } from './update';
 export function registerAdminCustomerCommands(parent: Command): void {
   const cmd = parent
     .command('customer')
-    .description('Manage reseller sub-accounts (customers)');
+    .description('Manage customers (list and create require a reseller account)');
 
   registerAdminCustomerListCommand(cmd);
   registerAdminCustomerGetCommand(cmd);

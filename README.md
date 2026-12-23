@@ -689,9 +689,21 @@ cdnpro report logs --from <date> --to <date> [--hostname <h>]
 # --hostname is repeatable; use --file <path> to pass a full filter body as JSON
 ```
 
-### Reseller Admin
+### Customer Administration
 
-These commands require a reseller account.
+These commands use `/ngadmin/` endpoints. They are available to any customer
+account — a reseller account is **not** required for most of them.
+
+- **Reseller-only commands:** `admin customer list` and `admin customer create`.
+- **Non-reseller accounts** can get and update their own customer, manage their
+  own contacts and API accounts, and read their own API calls. Updating a
+  customer's `configs` object is the exception: it requires a reseller account.
+- **Root API account:** each customer has a root API account (`customer.apiName`
+  and `customer.apiKey`) created along with the customer. It is the customer
+  admin account and has full privileges over all resources under the customer.
+- **Read-only / operator API accounts:** a customer can create one or more of
+  these for non-admin API access. They can read API accounts, contacts, and API
+  calls, but cannot create, update, or delete contacts or API accounts.
 
 #### Customers
 
@@ -706,7 +718,14 @@ cdnpro admin customer list [--search <keyword>] [--ids <id,...>]
 cdnpro admin customer get|create|update
 ```
 
+`admin customer list` and `admin customer create` require a reseller account.
+`get` and `update` work on the current customer for a non-reseller account, but
+a non-reseller account cannot change the `configs` object.
+
 #### Contacts
+
+Any customer account can read and manage its own contacts. Read-only and
+operator API accounts can only read contacts.
 
 ```bash
 cdnpro admin contact list [--search <keyword>] [--ids <id,...>]
@@ -719,6 +738,9 @@ cdnpro admin contact get|create|update|delete
 
 #### API Accounts
 
+Any customer account can read and manage its own API accounts. Read-only and
+operator API accounts can only read API accounts.
+
 ```bash
 cdnpro admin api-account list [--search <keyword>] [--type <operator|read-only>]
                               [--sort-by <field>] [--sort-order <asc|desc>]
@@ -728,6 +750,8 @@ cdnpro admin api-account get|create|update|delete
 ```
 
 #### API Call Audit
+
+Any API account can read its own API calls.
 
 ```bash
 cdnpro admin apicall list [--from <date>] [--to <date>]

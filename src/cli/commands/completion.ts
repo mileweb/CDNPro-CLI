@@ -43,7 +43,7 @@ const TOP_CMD_DESCRIPTIONS: Record<string, string> = {
   'origin-fast-route-ip': 'List origin fast-route IPs',
   'ip-details': 'Look up IP details',
   'system-config': 'Get system configuration',
-  admin: 'Admin operations (resellers only)',
+  admin: 'Manage customers, contacts, API accounts, and API calls',
   schema: 'Inspect OpenAPI schema for any operation',
   completion: 'Print shell completion script',
   update: 'Update cdnpro-cli to the latest version',
@@ -361,7 +361,7 @@ _cdnpro() {
         'origin-fast-route-ip:List origin fast-route IPs'
         'ip-details:Look up IP details'
         'system-config:Get system configuration'
-        'admin:Admin operations (resellers only)'
+        'admin:Manage customers, contacts, API accounts, and API calls'
         'schema:Inspect OpenAPI schema for any operation'
         'completion:Print shell completion script'
         'update:Update cdnpro-cli to the latest version'
