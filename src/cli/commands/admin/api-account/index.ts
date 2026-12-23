@@ -8,7 +8,7 @@ import { registerAdminApiAccountDeleteCommand } from './delete';
 export function registerAdminApiAccountCommands(parent: Command): void {
   const cmd = parent
     .command('api-account')
-    .description('Manage API accounts for reseller sub-accounts');
+    .description('Manage API accounts for the current customer (read-only/operator API accounts can only read)');
 
   registerAdminApiAccountListCommand(cmd);
   registerAdminApiAccountGetCommand(cmd);

@@ -20,7 +20,7 @@ export const ADMIN_API_ACCOUNT_CREATE_OPTIONS: OptionMapping[] = [
 export function registerAdminApiAccountCreateCommand(parent: Command): void {
   const cmd = parent
     .command('create')
-    .description('Create an API account');
+    .description('Create an API account (requires the root API account)');
 
   registerOptionsFromMapping(cmd, ADMIN_API_ACCOUNT_CREATE_OPTIONS);
   registerMappings('admin-api-account', 'create', ADMIN_API_ACCOUNT_CREATE_OPTIONS);

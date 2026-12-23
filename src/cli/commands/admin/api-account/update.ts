@@ -20,7 +20,7 @@ export const ADMIN_API_ACCOUNT_UPDATE_OPTIONS: OptionMapping[] = [
 export function registerAdminApiAccountUpdateCommand(parent: Command): void {
   const cmd = parent
     .command('update [id]')
-    .description('Update an API account (PATCH)');
+    .description('Update an API account (PATCH; requires the root API account)');
 
   registerOptionsFromMapping(cmd, ADMIN_API_ACCOUNT_UPDATE_OPTIONS);
   registerMappings('admin-api-account', 'update', ADMIN_API_ACCOUNT_UPDATE_OPTIONS);

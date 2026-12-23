@@ -20,7 +20,7 @@ export const ADMIN_CUSTOMER_CREATE_OPTIONS: OptionMapping[] = [
 export function registerAdminCustomerCreateCommand(parent: Command): void {
   const cmd = parent
     .command('create')
-    .description('Create a customer');
+    .description('Create a customer (reseller account only)');
 
   registerOptionsFromMapping(cmd, ADMIN_CUSTOMER_CREATE_OPTIONS);
   registerMappings('admin-customer', 'create', ADMIN_CUSTOMER_CREATE_OPTIONS);

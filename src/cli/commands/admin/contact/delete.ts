@@ -17,7 +17,7 @@ export function registerAdminContactDeleteCommand(parent: Command): void {
 
   const cmd = parent
     .command('delete <id>')
-    .description('Delete a contact');
+    .description('Delete a contact (requires the root API account)');
   registerOptionsFromMapping(cmd, ADMIN_CONTACT_DELETE_OPTIONS);
   cmd.action(async (id: string, opts: DeleteOpts, cmdObj: Command) => {
     try {

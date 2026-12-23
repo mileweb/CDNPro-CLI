@@ -17,7 +17,7 @@ export function registerAdminApiAccountDeleteCommand(parent: Command): void {
 
   const cmd = parent
     .command('delete <id>')
-    .description('Delete an API account');
+    .description('Delete an API account (requires the root API account)');
   registerOptionsFromMapping(cmd, ADMIN_API_ACCOUNT_DELETE_OPTIONS);
   cmd.action(async (id: string, opts: DeleteOpts, cmdObj: Command) => {
     try {

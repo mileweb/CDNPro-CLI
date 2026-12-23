@@ -46,7 +46,7 @@ export function registerAdminCustomerListCommand(parent: Command): void {
 
   const cmd = parent
     .command('list')
-    .description('List customers');
+    .description('List customers (reseller account only)');
   registerOptionsFromMapping(cmd, ADMIN_CUSTOMER_LIST_OPTIONS);
   cmd.action(async (opts: ListOpts & Record<string, unknown>, cmdObj: Command) => {
     try {

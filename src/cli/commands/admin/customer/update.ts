@@ -20,7 +20,7 @@ export const ADMIN_CUSTOMER_UPDATE_OPTIONS: OptionMapping[] = [
 export function registerAdminCustomerUpdateCommand(parent: Command): void {
   const cmd = parent
     .command('update [id]')
-    .description('Update a customer (PATCH)');
+    .description('Update a customer (PATCH; changing configs requires a reseller account)');
 
   registerOptionsFromMapping(cmd, ADMIN_CUSTOMER_UPDATE_OPTIONS);
   registerMappings('admin-customer', 'update', ADMIN_CUSTOMER_UPDATE_OPTIONS);
