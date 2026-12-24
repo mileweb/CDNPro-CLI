@@ -1091,7 +1091,7 @@ export interface paths {
         };
         /**
          * Get details about an API call
-         * @description Get details about an API call including its response status, request and response headers, and caller's IP address.
+         * @description Get details about an API call including its response status, request and response headers, and caller's IP address. The request and response headers are limited to an allowlist of headers relevant to API clients: credentials are masked or omitted, and internal headers are not returned.
          */
         get: operations["get-ngadmin-apicalls-id"];
         put?: never;
@@ -1111,7 +1111,7 @@ export interface paths {
         };
         /**
          * Count API calls
-         * @description Returns a count of API call records made by the calling customer. Supports optional filtering by time window and request path prefix.
+         * @description Returns a count of API call records made by the calling customer. Supports optional filtering by time window, request path prefix, and whether to include calls made on behalf of the caller.
          */
         get: operations["countApiCalls"];
         put?: never;
@@ -1390,7 +1390,7 @@ export interface paths {
          * Create an API permission
          * @description Control which CDN endpoints an <a href="/apidocs/api-account-management/post-ngadmin-apiaccounts">API account</a> can access. The permissions work with the API account's type, <i>operator</i> or <i>read-only</i>. For example, for security, you can limit a read-only API account to the property management APIs. This would allow the API account to see your property configurations but not make changes to them; it would not be permitted to call other APIs.
          *
-         *     You must call this API to create permissions for each new API account before it can be used. After you create a custom API permission for the API account, you can update its permissions further by calling our <a href="/apidocs/api-access-control/patch-cdn-apipermissions-id">update permission API</a>.
+         *     Create an API permission for each new API account to grant the operations it needs. Operations that you do not explicitly grant are denied. Until you create an API permission for an API account, it can only read the system configuration. After you create a custom API permission for the API account, you can update its permissions further by calling our <a href="/apidocs/api-access-control/patch-cdn-apipermissions-id">update permission API</a>.
          */
         post: operations["post-cdn-apiPermissions"];
         delete?: never;
@@ -1411,7 +1411,7 @@ export interface paths {
         };
         /**
          * Get an API permission
-         * @description Return an API account's permissions, both custom ones as well as the defaults. If you have not set an API account's permissions, you will get a 404 HTTP response. To specify the permissions of a new API account, you must <a href="/apidocs/api-access-control/post-cdn-apipermissions">create an API permission</a> object for your API account with custom settings. Later, you can call our <a href="/apidocs/api-access-control/patch-cdn-apipermissions-id">API to modify the permissions</a> further if needed.
+         * @description Return an API account's permissions. If you have not created an API permission for the API account, you will get a 404 HTTP response. To specify the permissions of a new API account, you must <a href="/apidocs/api-access-control/post-cdn-apipermissions">create an API permission</a> object for your API account. Later, you can call our <a href="/apidocs/api-access-control/patch-cdn-apipermissions-id">API to modify the permissions</a> further if needed.
          */
         get: operations["get-cdn-apiPermissions-id"];
         put?: never;
@@ -2400,13 +2400,13 @@ export interface operations {
                              * @default 1
                              * @enum {string}
                              */
-                            tlsMinVersion: 1.1 | 1.2 | 1.3 | 1;
+                            tlsMinVersion: "1.1" | "1.2" | "1.3" | "1";
                             /**
                              * @description Maximum supported TLS version. TLS versions 1.0 and 1.1 have been deprecated for security reasons, so we strongly recommend a minimum of TLS 1.2.
                              * @default 1.3
                              * @enum {string}
                              */
-                            tlsMaxVersion: 1.1 | 1.2 | 1.3;
+                            tlsMaxVersion: "1.1" | "1.2" | "1.3";
                             /** @description Any cipher list supported by "openssl ciphers". See https://www.openssl.org/docs/manmaster/man1/ciphers.html */
                             tlsCiphers?: string;
                             /**
@@ -2885,13 +2885,13 @@ export interface operations {
                      * @default 1
                      * @enum {string}
                      */
-                    tlsMinVersion?: 1.1 | 1.2 | 1.3 | 1;
+                    tlsMinVersion?: "1.1" | "1.2" | "1.3" | "1";
                     /**
                      * @description Maximum supported TLS version. TLS versions 1.0 and 1.1 have been deprecated for security reasons, so we strongly recommend a minimum of TLS 1.2.
                      * @default 1.3
                      * @enum {string}
                      */
-                    tlsMaxVersion?: 1.1 | 1.2 | 1.3;
+                    tlsMaxVersion?: "1.1" | "1.2" | "1.3";
                     /** @description Any cipher list supported by "openssl ciphers". See https://www.openssl.org/docs/manmaster/man1/ciphers.html */
                     tlsCiphers?: string;
                     /**
@@ -4253,13 +4253,13 @@ export interface operations {
                      * @default 1
                      * @enum {string}
                      */
-                    tlsMinVersion?: 1.1 | 1.2 | 1.3 | 1;
+                    tlsMinVersion?: "1.1" | "1.2" | "1.3" | "1";
                     /**
                      * @description Maximum supported TLS version. TLS versions 1.0 and 1.1 have been deprecated for security reasons, so we strongly recommend a minimum of TLS 1.2.
                      * @default 1.3
                      * @enum {string}
                      */
-                    tlsMaxVersion?: 1.1 | 1.2 | 1.3;
+                    tlsMaxVersion?: "1.1" | "1.2" | "1.3";
                     /** @description Any cipher list supported by "openssl ciphers". See https://www.openssl.org/docs/manmaster/man1/ciphers.html */
                     tlsCiphers?: string;
                     /**
@@ -4817,13 +4817,13 @@ export interface operations {
                          * @default 1
                          * @enum {string}
                          */
-                        tlsMinVersion?: 1.1 | 1.2 | 1.3 | 1;
+                        tlsMinVersion?: "1.1" | "1.2" | "1.3" | "1";
                         /**
                          * @description Maximum supported TLS version. TLS versions 1.0 and 1.1 have been deprecated for security reasons, so we strongly recommend a minimum of TLS 1.2.
                          * @default 1.3
                          * @enum {string}
                          */
-                        tlsMaxVersion?: 1.1 | 1.2 | 1.3;
+                        tlsMaxVersion?: "1.1" | "1.2" | "1.3";
                         /** @description Any cipher list supported by "openssl ciphers". See https://www.openssl.org/docs/manmaster/man1/ciphers.html */
                         tlsCiphers?: string;
                         /**
@@ -10981,7 +10981,7 @@ export interface operations {
                         apiAccountId?: string;
                         /** @description Caller's IP address. */
                         clientIp: string;
-                        /** @description An array of all the request headers passed in the API call. Each entry consists of the header along with its value. Example: "Content-Type:application/json;charset=UTF-8". */
+                        /** @description An array of the request headers passed in the API call that are exposed for debugging. Each entry consists of the header name along with its value. Example: "Content-Type:application/json;charset=UTF-8". Only a fixed allowlist of headers is returned: standard request headers, API control headers, and selected portal headers. Credentials and internal headers are omitted, and the value of <i>authorization</i> is masked. */
                         requestHeaders: string[];
                         /** @description Body of the HTTP request. */
                         requestBody: string;
@@ -10999,7 +10999,7 @@ export interface operations {
                         requestURL: string;
                         /** @description A value of <i>true</i> indicates the API call is read-only and does not modify any resource. A value of <i>false</i> means a modification can occur.  For example, a call to create or deploy a property is not safe, so <i>false</i> would be returned. */
                         isSafe: boolean;
-                        /** @description HTTP headers that are returned in the response.  Each entry includes the header name along with its value. Example: "Qtl-Request-Id:bf9bdb402ef4eaf5" */
+                        /** @description HTTP response headers returned in the response that are exposed for debugging. Each entry includes the header name along with its value. Example: "Qtl-Request-Id:bf9bdb402ef4eaf5". Only a fixed allowlist of headers is returned, such as representation, caching, CORS, and rate-limit headers; credentials and internal headers are omitted. */
                         responseHeaders: string[];
                         /**
                          * Format: date-time
@@ -11039,6 +11039,8 @@ export interface operations {
                 enddate?: string;
                 /** @description Filter to API calls whose request path starts with this prefix. Case-insensitive; normalized to lowercase with a leading `/`. Must start with one of: `/cdn/`, `/ngadmin/`, `/hdt/`. A 400 error is returned for disallowed prefixes. */
                 path?: string;
+                /** @description Scope toggle. `true` — only count calls made directly by the calling customer. `false` — also include calls made on behalf of the calling customer. */
+                selfonly?: boolean;
             };
             header?: {
                 /** @description If you are a reseller, you can use this header to specify the ID of a child customer. */
@@ -13234,17 +13236,17 @@ export interface operations {
                 "application/json": {
                     /** @description ID of an API account. */
                     apiAccountId: string;
-                    /** @description Customize the access given to the API account. Unspecified fields will be given default values. */
+                    /** @description Customize the access given to the API account. Unspecified fields are set to false, except systemConfigs, which is set to 'read'. */
                     allowedOperations?: {
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/certificate-management">certificate management</a> (/cdn/certificates) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of certificates or a certificate's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         certificates?: true | false | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/property-management">property management</a> (/cdn/properties) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of properties or a property's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         properties?: true | false | "read";
@@ -13256,31 +13258,31 @@ export interface operations {
                         edgeHostnames?: true | false | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/property-validation">property validation</a> (/cdn/validations) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of validation tasks or a validation task's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         validations?: true | false | "read";
                         /**
                          * @description Whether the API account can deploy properties and certificates to staging, production, both staging and production, or not at all using the <a href="/apidocs/deployment-management">deployment management</a> (/cdn/deploymentTasks) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of deployment tasks or a deployment task's details.
-                         * @default staging
+                         * @default false
                          * @enum {string|boolean}
                          */
                         deploymentTasks?: false | "staging" | "production" | "both" | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/content-management/createpurge">purge</a> (/cdn/purges) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of purge requests or a purge request's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         purges?: true | false | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/content-management/post-cdn-prefetches">prefetch</a> (/cdn/prefetches) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of prefetch requests or a prefetch request's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         prefetches?: true | false | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/annotations-for-reports">report annotations</a> (/cdn/annotations) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of annotations or an annotation's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         annotations?: true | false | "read";
@@ -13291,14 +13293,14 @@ export interface operations {
                          */
                         apiPermissions?: true | false | "read";
                         /**
-                         * @description Whether the API account can access the <a href="/apidocs/cdn-product-management/get-cdn-systemconfigs">system configuration</a> (/cdn/systemConfigs) endpoint.
-                         * @default true
-                         * @enum {boolean}
+                         * @description Whether the API account can access the <a href="/apidocs/cdn-product-management/get-cdn-systemconfigs">system configuration</a> (/cdn/systemConfigs) endpoints. The system configuration is read-only for API accounts, and both true and 'read' allow read access. A value of false denies access, including reads. The default is 'read'.
+                         * @default read
+                         * @enum {boolean|string}
                          */
-                        systemConfigs?: true | false;
+                        systemConfigs?: true | false | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/reports">reports</a> (/cdn/report) endpoints.
-                         * @default true
+                         * @default false
                          * @enum {boolean}
                          */
                         reports?: true | false;
@@ -13310,19 +13312,19 @@ export interface operations {
                         serviceQuotas?: true | false | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/hostnames">hostnames</a> (/cdn/hostnames) endpoints.
-                         * @default true
+                         * @default false
                          * @enum {boolean}
                          */
                         hostnames?: true | false;
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/webhooks">webhooks</a> (/cdn/webhooks) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of webhooks or a webhook's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         webhooks?: true | false | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/secret-management">secret management</a> (/cdn/secrets) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of secrets or a secret's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         secrets?: true | false | "read";
@@ -13332,12 +13334,18 @@ export interface operations {
                          * @enum {boolean|string}
                          */
                         logConfigs?: true | false | "read";
+                        /**
+                         * @description Whether the API account can access the <a href="/apidocs/log-aggregation-points">log aggregation point</a> (/cdn/logAggregationPoints) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of log aggregation points or a log aggregation point's details.
+                         * @default false
+                         * @enum {boolean|string}
+                         */
+                        logAggregationPoints?: true | false | "read";
                     };
-                    /** @description List of IDs of resources that can be accessed. This works with <i>allowedOperations</i>. For example, suppose allowedOperations.certificates is set to <i>true</i>. If allowedResources.certificates is not specified, then all certificates are accessible. However, if allowedResources.certificates is specified, then access is restricted to the listed certificates. If the list is empty, no certificates are accessible. */
+                    /** @description List of IDs of resources that can be accessed. This works with <i>allowedOperations</i>. For example, suppose allowedOperations.certificates is set to <i>true</i>. If allowedResources.certificates is not specified, then all certificates are accessible. However, if allowedResources.certificates is specified, then access is restricted to the listed certificates. If a list is empty, no resources of that type are accessible. */
                     allowedResources?: {
                         /** @description IDs of certificates that can be accessed. */
                         certificates?: string[];
-                        /** @description IDs of properties that can be accessed. If you specify property IDs in this field, property management endpoints are limited to the accessible properties. In addition, because hostnames are specified in property definitions, any restrictions on properties also limit the hostnames that are accessible through other API endpoints including reports, log configuration management, hostnames, and content management. For example, calls to the <a href="/apidocs/hostnames">hostnames</a> (/cdn/hostnames) endpoints will return information about hostnames only if they belong to the list of allowed properties. Similarly, the <a href="/apidocs/reports">reports</a> (/cdn/report) endpoints will return data only for hostnames belonging to the allowed properties. */
+                        /** @description IDs of properties that can be accessed. If you specify property IDs in this field, property management endpoints are limited to the accessible properties. In addition, because hostnames are specified in property definitions, any restrictions on properties also limit the hostnames that are accessible through other API endpoints including reports, log configuration management, hostnames, purge, and prefetch. For example, calls to the <a href="/apidocs/hostnames">hostnames</a> (/cdn/hostnames) endpoints will return information about hostnames only if they belong to the list of allowed properties. Similarly, the <a href="/apidocs/reports">reports</a> (/cdn/report) endpoints will return data only for hostnames belonging to the allowed properties. Purge and prefetch requests are rejected if they include any hostname belonging to a property outside this list. */
                         properties?: string[];
                         /** @description Edge hostnames that can be accessed. */
                         edgeHostnames?: string[];
@@ -13399,17 +13407,17 @@ export interface operations {
                     "application/json": {
                         /** @description ID of an API account. */
                         apiAccountId: string;
-                        /** @description This object contains the permissions given to the API account. Fields without custom settings will be given default values. */
+                        /** @description This object contains the permissions given to the API account. */
                         allowedOperations?: {
                             /**
                              * @description Whether the API account can access the <a href="/apidocs/certificate-management">certificate management</a> (/cdn/certificates) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of certificates or a certificate's details.
-                             * @default true
+                             * @default false
                              * @enum {boolean|string}
                              */
                             certificates: true | false | "read";
                             /**
                              * @description Whether the API account can access the <a href="/apidocs/property-management">property management</a> (/cdn/properties) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of properties or a property's details.
-                             * @default true
+                             * @default false
                              * @enum {boolean|string}
                              */
                             properties: true | false | "read";
@@ -13421,31 +13429,31 @@ export interface operations {
                             edgeHostnames: true | false | "read";
                             /**
                              * @description Whether the API account can access the <a href="/apidocs/property-validation">property validation </a> (/cdn/validations) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of validation tasks or a validation task's details.
-                             * @default true
+                             * @default false
                              * @enum {boolean|string}
                              */
                             validations: true | false | "read";
                             /**
                              * @description Whether the API account can deploy properties and certificates to staging, production, both staging and production, or not at all using the <a href="/apidocs/deployment-management">deployment management</a> (/cdn/deploymentTasks) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of deployment tasks or a deployment task's details.
-                             * @default staging
+                             * @default false
                              * @enum {string|boolean}
                              */
                             deploymentTasks: false | "staging" | "production" | "both" | "read";
                             /**
                              * @description Whether the API account can access the <a href="/apidocs/content-management/createpurge">purge</a> (/cdn/purges) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of purge requests or a purge request's details.
-                             * @default true
+                             * @default false
                              * @enum {string|boolean}
                              */
                             purges: true | false | "read";
                             /**
                              * @description Whether the API account can access the <a href="/apidocs/content-management/post-cdn-prefetches">prefetch</a>   (/cdn/prefetches) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of prefetch requests or a prefetch request's details.
-                             * @default true
+                             * @default false
                              * @enum {string|boolean}
                              */
                             prefetches: true | false | "read";
                             /**
                              * @description Whether the API account can access the <a href="/apidocs/annotations-for-reports">report annotations</a> (/cdn/annotations) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of annotations or an annotation's details.
-                             * @default true
+                             * @default false
                              * @enum {string|boolean}
                              */
                             annotations: true | false | "read";
@@ -13456,13 +13464,14 @@ export interface operations {
                              */
                             apiPermissions: true | false | "read";
                             /**
-                             * @description Whether the API account can access the <a href="/apidocs/cdn-product-management/get-cdn-systemconfigs">system configuration</a> (/cdn/systemConfigs) endpoint.
-                             * @default true
+                             * @description Whether the API account can access the <a href="/apidocs/cdn-product-management/get-cdn-systemconfigs">system configuration</a> (/cdn/systemConfigs) endpoints. The system configuration is read-only for API accounts, and both true and 'read' allow read access. A value of false denies access, including reads.
+                             * @default read
+                             * @enum {boolean|string}
                              */
-                            systemConfigs: boolean;
+                            systemConfigs: true | false | "read";
                             /**
                              * @description Whether the API account can access the <a href="/apidocs/reports">reports</a> (/cdn/report) endpoints.
-                             * @default true
+                             * @default false
                              */
                             reports: boolean;
                             /**
@@ -13473,18 +13482,18 @@ export interface operations {
                             serviceQuotas: true | false | "read";
                             /**
                              * @description Whether the API account can access the <a href="/apidocs/hostnames">hostnames</a> (/cdn/hostnames) endpoints.
-                             * @default true
+                             * @default false
                              */
                             hostnames: boolean;
                             /**
                              * @description Whether the API account can access the <a href="/apidocs/webhooks">webhooks</a> (/cdn/webhooks) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of webhooks or a webhook's details.
-                             * @default true
+                             * @default false
                              * @enum {string|boolean}
                              */
                             webhooks: true | false | "read";
                             /**
                              * @description Whether the API account can access the <a href="/apidocs/secret-management">secret management</a> (/cdn/secrets) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of secrets or a secret's details.
-                             * @default true
+                             * @default false
                              * @enum {string|boolean}
                              */
                             secrets: true | false | "read";
@@ -13494,12 +13503,18 @@ export interface operations {
                              * @enum {string|boolean}
                              */
                             logConfigs: true | false | "read";
+                            /**
+                             * @description Whether the API account can access the <a href="/apidocs/log-aggregation-points">log aggregation point</a> (/cdn/logAggregationPoints) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of log aggregation points or a log aggregation point's details.
+                             * @default false
+                             * @enum {string|boolean}
+                             */
+                            logAggregationPoints: true | false | "read";
                         };
-                        /** @description List of IDs of resources that can be accessed. This works with <i>allowedOperations</i>. For example, suppose allowedOperations.certificates is set to <i>true</i>. If allowedResources.certificates is not specified, then all certificates are accessible. However, if allowedResources.certificates is specified, then access is restricted to the listed certificates. If the list is empty, no certificates are accessible. */
+                        /** @description List of IDs of resources that can be accessed. This works with <i>allowedOperations</i>. For example, suppose allowedOperations.certificates is set to <i>true</i>. If allowedResources.certificates is not specified, then all certificates are accessible. However, if allowedResources.certificates is specified, then access is restricted to the listed certificates. If a list is empty, no resources of that type are accessible. */
                         allowedResources?: {
                             /** @description IDs of certificates that can be accessed. */
                             certificates?: string[];
-                            /** @description IDs of properties that can be accessed. If you specify property IDs in this field, property management endpoints are limited to the accessible properties. In addition, because hostnames are specified in property definitions, any restrictions on properties also limit the hostnames that are accessible through other API endpoints including reports, log configuration management, hostnames, and content management. For example, calls to the <a href="/apidocs/hostnames">hostnames</a> (/cdn/hostnames) endpoints will return information about hostnames only if they belong to the list of allowed properties. Similarly, the <a href="/apidocs/reports">reports</a> (/cdn/report) endpoints will return data only for hostnames belonging to the allowed properties. */
+                            /** @description IDs of properties that can be accessed. If you specify property IDs in this field, property management endpoints are limited to the accessible properties. In addition, because hostnames are specified in property definitions, any restrictions on properties also limit the hostnames that are accessible through other API endpoints including reports, log configuration management, hostnames, purge, and prefetch. For example, calls to the <a href="/apidocs/hostnames">hostnames</a> (/cdn/hostnames) endpoints will return information about hostnames only if they belong to the list of allowed properties. Similarly, the <a href="/apidocs/reports">reports</a> (/cdn/report) endpoints will return data only for hostnames belonging to the allowed properties. Purge and prefetch requests are rejected if they include any hostname belonging to a property outside this list. */
                             properties?: string[];
                             /** @description Edge hostnames that can be accessed. */
                             edgeHostnames?: string[];
@@ -13542,7 +13557,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The API account's custom permissions were removed. This does not remove the API account itself. The API account still has default permissions. */
+            /** @description The API account's custom permissions were removed. This does not remove the API account itself. The API account can still read the system configuration, but all other operations are denied. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -13582,17 +13597,17 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /** @description Customize the access given to the API account. Unspecified fields will be given default values. */
+                    /** @description Customize the access given to the API account. Omitted fields keep their current values. An explicit null value is set to false, except systemConfigs, which is set to 'read'. */
                     allowedOperations?: {
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/certificate-management">certificate management</a> (/cdn/certificates) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of certificates or a certificate's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         certificates?: true | false | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/property-management">property management</a> (/cdn/properties) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of properties or a property's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         properties?: true | false | "read";
@@ -13604,31 +13619,31 @@ export interface operations {
                         edgeHostnames?: true | false | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/property-validation">property validation</a> (/cdn/validations) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of validation tasks or a validation task's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         validations?: true | false | "read";
                         /**
                          * @description Whether the API account can deploy properties and certificates to staging, production, both staging and production, or not at all using the <a href="/apidocs/deployment-management">deployment management</a> (/cdn/deploymentTasks) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of deployment tasks or a deployment task's details.
-                         * @default staging
+                         * @default false
                          * @enum {string|boolean}
                          */
                         deploymentTasks?: false | "staging" | "production" | "both" | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/content-management/createpurge">purge</a>  (/cdn/purges) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of purge requests or a purge request's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         purges?: true | false | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/content-management/post-cdn-prefetches">prefetch</a>   (/cdn/prefetches) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of prefetch requests or a prefetch request's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         prefetches?: true | false | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/annotations-for-reports">report annotations</a> (/cdn/annotations) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of annotations or an annotation's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         annotations?: true | false | "read";
@@ -13639,13 +13654,14 @@ export interface operations {
                          */
                         apiPermissions?: true | false | "read";
                         /**
-                         * @description Whether the API account can access the <a href="/apidocs/cdn-product-management/get-cdn-systemconfigs">system configuration</a> (/cdn/systemConfigs) endpoint.
-                         * @default true
+                         * @description Whether the API account can access the <a href="/apidocs/cdn-product-management/get-cdn-systemconfigs">system configuration</a> (/cdn/systemConfigs) endpoints. The system configuration is read-only for API accounts, and both true and 'read' allow read access. A value of false denies access, including reads.
+                         * @default read
+                         * @enum {boolean|string}
                          */
-                        systemConfigs?: boolean;
+                        systemConfigs?: true | false | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/reports">reports</a> (/cdn/report) endpoints.
-                         * @default true
+                         * @default false
                          */
                         reports?: boolean;
                         /**
@@ -13656,18 +13672,18 @@ export interface operations {
                         serviceQuotas?: true | false | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/hostnames">hostnames</a> (/cdn/hostnames) endpoints.
-                         * @default true
+                         * @default false
                          */
                         hostnames?: boolean;
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/webhooks">webhooks</a> (/cdn/webhooks) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of webhooks or a webhook's details.
-                         * @default true
+                         * @default false
                          * @enum {boolean|string}
                          */
                         webhooks?: true | false | "read";
                         /**
                          * @description Whether the API account can access the <a href="/apidocs/secret-management">secret management</a> (/cdn/secrets) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of secrets or a secret's details.
-                         * @default true
+                         * @default false
                          * @enum {string|boolean}
                          */
                         secrets?: true | false | "read";
@@ -13677,12 +13693,18 @@ export interface operations {
                          * @enum {boolean|string}
                          */
                         logConfigs?: true | false | "read";
+                        /**
+                         * @description Whether the API account can access the <a href="/apidocs/log-aggregation-points">log aggregation point</a> (/cdn/logAggregationPoints) endpoints. The value 'read' can be given to an operator API account to restrict it to getting the list of log aggregation points or a log aggregation point's details.
+                         * @default false
+                         * @enum {boolean|string}
+                         */
+                        logAggregationPoints?: true | false | "read";
                     };
-                    /** @description List of IDs of resources that can be accessed. This works with <i>allowedOperations</i>. For example, suppose allowedOperations.certificates is set to <i>true</i>. If allowedResources.certificates is not specified, then all certificates are accessible. However, if allowedResources.certificates is specified, then access is restricted to the listed certificates. If the list is empty, no certificates are accessible. */
+                    /** @description List of IDs of resources that can be accessed. This works with <i>allowedOperations</i>. For example, suppose allowedOperations.certificates is set to <i>true</i>. If allowedResources.certificates is not specified, then all certificates are accessible. However, if allowedResources.certificates is specified, then access is restricted to the listed certificates. If a list is empty, no resources of that type are accessible. */
                     allowedResources?: {
                         /** @description IDs of certificates that can be accessed. */
                         certificates?: string[];
-                        /** @description IDs of properties that can be accessed. If you specify property IDs in this field, property management endpoints are limited to the accessible properties. In addition, because hostnames are specified in property definitions, any restrictions on properties also limit the hostnames that are accessible through other API endpoints including reports, log configuration management, hostnames, and content management. For example, calls to the <a href="/apidocs/hostnames">hostnames</a> (/cdn/hostnames) endpoints will return information about hostnames only if they belong to the list of allowed properties. Similarly, the <a href="/apidocs/reports">reports</a> (/cdn/report) endpoints will return data only for hostnames belonging to the allowed properties. */
+                        /** @description IDs of properties that can be accessed. If you specify property IDs in this field, property management endpoints are limited to the accessible properties. In addition, because hostnames are specified in property definitions, any restrictions on properties also limit the hostnames that are accessible through other API endpoints including reports, log configuration management, hostnames, purge, and prefetch. For example, calls to the <a href="/apidocs/hostnames">hostnames</a> (/cdn/hostnames) endpoints will return information about hostnames only if they belong to the list of allowed properties. Similarly, the <a href="/apidocs/reports">reports</a> (/cdn/report) endpoints will return data only for hostnames belonging to the allowed properties. Purge and prefetch requests are rejected if they include any hostname belonging to a property outside this list. */
                         properties?: string[];
                         /** @description Edge hostnames that can be accessed. */
                         edgeHostnames?: string[];
@@ -14114,7 +14136,7 @@ export interface operations {
                              * Format: date-time
                              * @description RFC 3339 date indicating when the webhook was last updated.
                              */
-                            lastUpdatetime?: string;
+                            lastUpdateTime?: string;
                             /**
                              * Format: date-time
                              * @description RFC 3339 date indicating when the webhook was last called

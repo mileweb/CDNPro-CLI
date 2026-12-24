@@ -15,6 +15,7 @@ export const APICALL_COUNTS_OPTIONS: OptionMapping[] = [
   { flag: '--from <date>',    target: 'query', param: 'startdate',   description: 'Start of the time window (RFC 3339 UTC); defaults to 24h ago' },
   { flag: '--to <date>',      target: 'query', param: 'enddate',     description: 'End of the time window (RFC 3339 UTC); defaults to now' },
   { flag: '--path <prefix>',  target: 'query', param: 'path',        description: 'Count calls whose path starts with this prefix: /cdn/ | /ngadmin/ | /hdt/', transform: unmangleMsysPath },
+  { flag: '--self-only',      target: 'query', param: 'selfonly',    description: 'Count only calls made directly by the calling customer', boolean: true },
 ];
 
 export function registerAdminApiCallCountsCommand(parent: Command): void {
