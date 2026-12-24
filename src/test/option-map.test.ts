@@ -9,6 +9,7 @@ import {
   OptionMapping,
 } from '../cli/option-map';
 import { unmangleMsysPath } from '../cli/commands/admin/apicall/path-filter';
+import { APICALL_COUNTS_OPTIONS } from '../cli/commands/admin/apicall/counts';
 
 const mappings: OptionMapping[] = [
   { flag: '--limit <n>', target: 'query', param: 'limit', description: '' },
@@ -89,6 +90,11 @@ test('buildRequestFromMapping applies an option transform', () => {
   ];
   const { query } = buildRequestFromMapping({ path: 'cdn/report/' }, pathMappings);
   assert.deepEqual(query, { path: '/CDN/REPORT/' });
+});
+
+test('admin apicall counts maps --self-only to the selfonly query parameter', () => {
+  const { query } = buildRequestFromMapping({ selfOnly: true }, APICALL_COUNTS_OPTIONS);
+  assert.deepEqual(query, { selfonly: 'true' });
 });
 
 test('buildRequestFromMapping skips empty values and empty repeatables', () => {

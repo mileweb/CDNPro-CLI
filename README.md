@@ -741,11 +741,13 @@ cdnpro admin apicall list [--from <date>] [--to <date>]
                           [--status <code,...>] [--before <apiRequestId>]
                           [--limit <n>] [--report-range <scope>] [--all]
 cdnpro admin apicall counts [--from <date>] [--to <date>]
-                            [--path <prefix>]
+                            [--path <prefix>] [--self-only]
 cdnpro admin apicall get <id>
 ```
 
 `admin apicall counts` defaults `--from` to 24 hours ago and `--to` to now.
+`--self-only` limits the count to calls made directly by the calling customer;
+by default, calls made on its behalf are included.
 On Windows Git Bash/MSYS2, `--path` values that MSYS rewrites into Windows paths
 (for example `C:/Program Files/Git/cdn/report/`) are converted back to their
 POSIX form (`/cdn/report/`) before the request is sent.

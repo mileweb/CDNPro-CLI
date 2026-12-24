@@ -109,6 +109,30 @@ function captureValidationEnvelope(body: unknown, verbose: boolean): { error: Re
   return JSON.parse(chunks.join(''));
 }
 
+test('property TLS versions are strings and systemConfigs accepts read', () => {
+  const propertyVersion = validateBody('/cdn/properties/{propertyID}/versions', 'post', {
+    hostnames: ['testdomain-t1572402826736.mwtrial.info'],
+    origins: [{ name: 'my_origin', servers: ['mwtrial.info'] }],
+    edgeLogic: 'location / {origin_pass my_origin;} return 200;',
+    syntaxVersion: 1,
+    tlsMinVersion: '1.2',
+    tlsMaxVersion: '1.3',
+  });
+  assert.equal(propertyVersion.valid, true, JSON.stringify(propertyVersion.errors));
+
+  const permission = validateBody('/cdn/apiPermissions', 'post', {
+    apiAccountId: '123',
+    allowedOperations: { systemConfigs: 'read', logAggregationPoints: 'read' },
+  });
+  assert.equal(permission.valid, true, JSON.stringify(permission.errors));
+
+  const badPermission = validateBody('/cdn/apiPermissions', 'post', {
+    apiAccountId: '123',
+    allowedOperations: { systemConfigs: 'write' },
+  });
+  assert.equal(badPermission.valid, false);
+});
+
 test('validation error envelope omits the full schema by default', () => {
   const envelope = captureValidationEnvelope({ propertyId: 'p' }, false);
   assert.equal(envelope.error.code, 'VALIDATION');
