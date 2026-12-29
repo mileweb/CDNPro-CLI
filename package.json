@@ -1,7 +1,7 @@
 {
   "name": "cdnpro-cli",
   "version": "1.0.0",
-  "description": "CDN Pro CLI — programmable CDN (serverless Nginx @Edge) CLI and library for the CDN Pro API, built for humans and AI agents",
+  "description": "CDN Pro CLI — programmable CDN with serverless Nginx @Edge. CLI and library for the CDN Pro API, built for humans and AI agents. Docs: https://docs.cdnetworks.com/cdn/docs/intro",
   "license": "GPL-3.0-only",
   "repository": {
     "type": "git",
