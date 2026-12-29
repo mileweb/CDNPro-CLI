@@ -1,7 +1,26 @@
 {
   "name": "cdnpro-cli",
-  "version": "2.0.0",
-  "description": "CDN Pro CLI — human and AI-agent friendly interface to the CDN Pro API",
+  "version": "1.0.0",
+  "description": "CDN Pro CLI — command-line interface and TypeScript library for the CDN Pro API.",
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mileweb/CDNPro-CLI.git"
+  },
+  "homepage": "https://github.com/mileweb/CDNPro-CLI#readme",
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "cdn-pro",
+    "programmable-cdn",
+    "edge-logic",
+    "nginx",
+    "cdn",
+    "ai-agent",
+    "cli",
+    "cdnetworks"
+  ],
   "bin": {
     "cdnpro": "./dist/cli/main.js"
   },

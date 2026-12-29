@@ -1,6 +1,6 @@
 # CDNPro CLI
 
-A TypeScript-based command-line interface and programmable library for the [CDN Pro API](https://docs.cdnetworks.com) by CDNetworks.
+CDN Pro is a programmable CDN with serverless Nginx @Edge. This package provides a TypeScript-based command-line interface and library for the CDN Pro API by CDNetworks. To learn more about CDN Pro, see the [official documentation](https://docs.cdnetworks.com/cdn/docs/intro).
 
 ## Features
 
@@ -868,8 +868,8 @@ human summary, and `-o table` forces that. The JSON form is:
 ```json
 {
   "data": {
-    "current": "2.0.0",
-    "latest": "2.1.0",
+    "current": "1.0.0",
+    "latest": "1.1.0",
     "updateAvailable": true,
     "installScope": "global"
   }
@@ -891,7 +891,7 @@ Exit status is unchanged by `--output`: `1` when an update is available, `0` whe
 When a newer version is available, a one-line notice is printed to stderr after a command completes — whether it succeeded or failed, since a version mismatch is often why it failed. The registry check runs in the background at most once per 24 hours in interactive terminals, so the notice usually appears on the next command:
 
 ```
-Notice: cdnpro-cli 2.1.0 is available (you have 2.0.0). Run `cdnpro update` to upgrade.
+Notice: cdnpro-cli 1.1.0 is available (you have 1.0.0). Run `cdnpro update` to upgrade.
 ```
 
 ### Shell Completion
