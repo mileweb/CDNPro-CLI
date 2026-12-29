@@ -1,8 +1,6 @@
 # CDNPro CLI
 
-A TypeScript-based command-line interface and library for the [CDN Pro API](https://docs.cdnetworks.com) by CDNetworks.
-
-CDN Pro is a programmable CDN with serverless Nginx @Edge. To learn more about CDN Pro, see the [official documentation](https://docs.cdnetworks.com/cdn/docs/intro).
+CDN Pro is a programmable CDN with serverless Nginx @Edge. This package provides a TypeScript-based command-line interface and library for the CDN Pro API by CDNetworks. To learn more about CDN Pro, see the [official documentation](https://docs.cdnetworks.com/cdn/docs/intro).
 
 ## Features
 
