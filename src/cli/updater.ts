@@ -346,14 +346,38 @@ export function buildUpdateCommand(info: InstallInfo): UpdateCommand | null {
 // Run the update
 // ---------------------------------------------------------------------------
 
+/** Quote a token for a cmd.exe command line when it contains shell syntax. */
+function quoteForCmd(value: string): string {
+  return /[\s"&|<>^()]/.test(value) ? `"${value}"` : value;
+}
+
 /** Spawn the update command and pipe stdio to the terminal. Returns exit code. */
 export function runUpdateCommand(cmd: UpdateCommand): Promise<number> {
   return new Promise((resolve) => {
-    const child = spawn(cmd.bin, cmd.args, {
-      cwd: cmd.cwd,
-      stdio: 'inherit',
-      shell: process.platform === 'win32', // required for .cmd shims on Windows
-    });
+    // npm/yarn/pnpm are .cmd shims on Windows, which only run through cmd.exe.
+    // Spawning cmd.exe directly avoids `shell: true`, which Node deprecates
+    // when combined with an args array (DEP0190) and is the shape that emits
+    // the warning on every Windows update.
+    const child =
+      process.platform === 'win32'
+        ? spawn(
+            process.env.ComSpec ?? 'cmd.exe',
+            [
+              '/d',
+              '/s',
+              '/c',
+              `"${[cmd.bin, ...cmd.args].map(quoteForCmd).join(' ')}"`,
+            ],
+            {
+              cwd: cmd.cwd,
+              stdio: 'inherit',
+              windowsVerbatimArguments: true,
+            },
+          )
+        : spawn(cmd.bin, cmd.args, {
+            cwd: cmd.cwd,
+            stdio: 'inherit',
+          });
     child.on('close', (code) => resolve(code ?? 1));
     child.on('error', (err) => {
       process.stderr.write(`Failed to run update command: ${err.message}\n`);

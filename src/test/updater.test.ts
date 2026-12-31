@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { isNewer, buildUpdateCheck } from '../cli/updater';
+import { isNewer, buildUpdateCheck, runUpdateCommand } from '../cli/updater';
 import { print } from '../cli/output';
 import { updateCheckAsJson } from '../cli/commands/update';
 
@@ -117,6 +117,17 @@ test('update --check reports JSON by default when stdout is not a TTY', () => {
   assert.equal(updateCheckAsJson(true, 'jsonl', true), true);
   assert.equal(updateCheckAsJson(false, 'json', false), false);
   assert.equal(updateCheckAsJson(undefined, undefined, false), false);
+});
+
+test('runUpdateCommand forwards the child exit code', async () => {
+  // Uses the current node binary so the test exercises the same spawn path as
+  // an update (cmd.exe on Windows) without needing npm or the network.
+  const code = await runUpdateCommand({
+    bin: process.execPath,
+    args: ['-e', 'process.exit(3)'],
+    description: 'exit 3',
+  });
+  assert.equal(code, 3);
 });
 
 test('the update check payload is a single JSON document in the data envelope', () => {
